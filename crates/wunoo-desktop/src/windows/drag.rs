@@ -70,8 +70,10 @@ const CLOCK: usize = 1;
 const LOOK: Duration = Duration::from_millis(16);
 /// It has begun for so long before it is asked what it is.
 const SOON: Duration = Duration::from_millis(60);
-/// If nobody has said it after this, nobody will.
+/// If nobody has said it after this, the program is busy. It is left alone for as long, and asked again.
 const SAYS: Duration = Duration::from_millis(500);
+/// If nobody has said it after so many times, nobody will.
+const TIMES: u32 = 4;
 /// After the button is up, so long the program has to say that it was let go here.
 const LETS_GO: Duration = Duration::from_millis(600);
 /// The window that has the mouse in all programs while they drag something.
@@ -191,6 +193,9 @@ struct Drag {
     since: Instant,
     /// Since when it is asked what it is.
     asked: Option<Instant>,
+    /// So often nobody has said it, and since when it is left alone.
+    silent: u32,
+    alone: Option<Instant>,
     goods: Option<Goods>,
     at: Option<(i32, i32)>,
     /// Since when the button is up, or the program is done with it.
@@ -218,7 +223,7 @@ impl Work {
     fn event(&mut self, begins: bool) {
         if begins && self.now.as_ref().is_none_or(|d| d.ended) {
             self.over();
-            self.now = Some(Drag { since: Instant::now(), asked: None, goods: None, at: None, up: None, ended: false });
+            self.now = Some(Drag { since: Instant::now(), asked: None, silent: 0, alone: None, goods: None, at: None, up: None, ended: false });
             // SAFETY: for a window of this thread.
             unsafe { SetTimer(Some(self.at), CLOCK, LOOK.as_millis() as u32, None) };
         } else if let Some(d) = self.now.as_mut().filter(|_| !begins) {
@@ -245,10 +250,16 @@ impl Work {
             return;
         }
         match d.asked {
-            None if d.since.elapsed() < SOON => {}
+            None if d.since.elapsed() < SOON || d.alone.is_some_and(|t| t.elapsed() < SAYS) => {}
             Some(t) if t.elapsed() > SAYS => {
-                tracing::debug!("nobody says what is dragged");
-                self.over();
+                d.silent += 1;
+                tracing::debug!("nobody says what is dragged, {} of {TIMES}", d.silent);
+                if d.silent < TIMES {
+                    (d.asked, d.alone) = (None, Some(Instant::now()));
+                    self.asks.hide();
+                } else {
+                    self.over();
+                }
             }
             _ => {
                 d.asked.get_or_insert_with(Instant::now);
