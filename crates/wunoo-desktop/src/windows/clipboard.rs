@@ -124,7 +124,11 @@ impl Clipboard {
                 // Programs put several things there, one after the other.
                 thread::sleep(AGAIN);
                 while new.try_recv().is_ok() {}
-                let Some(input) = look(&mut reader, &ours) else { continue };
+                let Some(mut input) = look(&mut reader, &ours) else { continue };
+                // Something secret may have taken its place just before it was read.
+                if is_secret() {
+                    input = Input::CopiedHere;
+                }
                 if tx.send(input).is_err() {
                     return;
                 }
