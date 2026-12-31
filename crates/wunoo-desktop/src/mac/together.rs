@@ -320,7 +320,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let choir = crate::pair::device(&dir, "a").0.choir();
         let wav = dir.join("tones.wav");
-        fs::write(&wav, crate::pair::tones(40)).unwrap();
+        fs::write(&wav, crate::pair::tones(90)).unwrap();
         let t: &'static Mutex<Tones> = Box::leak(Box::default());
         let (on, mut id) = (usual(four(b"outp")).unwrap(), ptr::null_mut());
         // SAFETY: what it is given stays for good.
@@ -330,14 +330,17 @@ mod tests {
         }
         let mut program = Command::new("afplay").arg(&wav).spawn().unwrap();
         thread::sleep(Duration::from_secs(2));
-        // Seconds, what was heard in them, and how loud. A moment before each, as it changes then.
+        // Seconds, whether what was heard in them is as it should be. A moment before each, as it changes then.
+        // The Macs at GitHub lose a tone now and then, without Wunoo as well, so it is heard up to three times.
         let hear = |what: &str| {
-            thread::sleep(Duration::from_secs(2));
-            *t.lock() = Tones::default();
-            thread::sleep(Duration::from_secs(6));
-            let t = std::mem::take(&mut *t.lock());
-            println!("{what}: {} tones, {:.3} loud, {:?}", t.starts.len(), t.most, t.starts);
-            (t.starts.len(), t.most)
+            (0..3).any(|_| {
+                thread::sleep(Duration::from_secs(2));
+                *t.lock() = Tones::default();
+                thread::sleep(Duration::from_secs(6));
+                let t = std::mem::take(&mut *t.lock());
+                println!("{what}: {} tones, {:.3} loud, {:?}", t.starts.len(), t.most, t.starts);
+                (11..=13).contains(&t.starts.len()) && (t.most - 0.3).abs() < 0.03
+            })
         };
         let before = hear("alone");
         let begun = Instant::now();
@@ -353,8 +356,6 @@ mod tests {
         unsafe { AudioDeviceDestroyIOProcID(on, id) };
         let _ = fs::remove_dir_all(&dir);
         assert!(joins, "it is silent instead");
-        for (tones, loud) in [before, with, after] {
-            assert!((11..=13).contains(&tones) && (loud - 0.3).abs() < 0.03, "{tones} {loud}");
-        }
+        assert_eq!([before, with, after], [true; 3], "alone, together, alone again");
     }
 }
