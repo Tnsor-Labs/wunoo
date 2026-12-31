@@ -2183,23 +2183,30 @@ component FilesPage inherits Rectangle {
                     if !Room.narrow: VerticalLayout { alignment: center; Btn { height: 48px; border-radius: 24px; text: @tr("Choose folder"); fill: Theme.on-idle.with-alpha(0.12); ink: Theme.on-idle; clicked => { Api.pick-folder(); } } }
                 }
             }
-            // There may be more of them than fit.
-            if Api.online > 0: chips := Flickable {
-                height: 40px;
-                content-width: max(self.width, those.preferred-width);
-                content-height: self.height;
-                those := HorizontalLayout {
-                    y: 0;
+            // In a narrow window the names of the devices have a line of their own, or they would be cut off.
+            if Api.online > 0: VerticalLayout {
+                spacing: 8px;
+                vertical-stretch: 0;
+                if Room.narrow: Btn { icon: @image-url("icons/search.svg"); text: @tr("Find on all devices"); fill: Theme.here; ink: Theme.on-here; clicked => { Api.browse(""); } }
+                if Room.narrow: Txt { text: @tr("Look through"); color: Theme.muted; }
+                // There may be more of them than fit.
+                chips := Flickable {
                     height: 40px;
-                    spacing: 8px;
-                    alignment: start;
-                    Btn { icon: @image-url("icons/search.svg"); text: @tr("Find on all devices"); fill: Theme.here; ink: Theme.on-here; clicked => { Api.browse(""); } came => { chips.content-x = Seen.into(chips.content-x, self.absolute-position.x, self.width, chips.absolute-position.x, chips.width, chips.content-width); } }
-                    VerticalLayout { alignment: center; padding-left: 8px; Txt { text: @tr("Look through"); color: Theme.muted; } }
-                    for d in Api.devices: Rectangle {
-                        width: d.online ? b.preferred-width : 0px;
-                        height: d.online ? 40px : 0px;
-                        visible: d.online;
-                        b := Btn { text: d.name; says: @tr("Look through") + ", " + d.name; clicked => { Api.browse(d.id); } came => { chips.content-x = Seen.into(chips.content-x, self.absolute-position.x, self.width, chips.absolute-position.x, chips.width, chips.content-width); } }
+                    content-width: max(self.width, those.preferred-width);
+                    content-height: self.height;
+                    those := HorizontalLayout {
+                        y: 0;
+                        height: 40px;
+                        spacing: 8px;
+                        alignment: start;
+                        if !Room.narrow: Btn { icon: @image-url("icons/search.svg"); text: @tr("Find on all devices"); fill: Theme.here; ink: Theme.on-here; clicked => { Api.browse(""); } came => { chips.content-x = Seen.into(chips.content-x, self.absolute-position.x, self.width, chips.absolute-position.x, chips.width, chips.content-width); } }
+                        if !Room.narrow: VerticalLayout { alignment: center; padding-left: 8px; Txt { text: @tr("Look through"); color: Theme.muted; } }
+                        for d in Api.devices: Rectangle {
+                            width: d.online ? b.preferred-width : 0px;
+                            height: d.online ? 40px : 0px;
+                            visible: d.online;
+                            b := Btn { text: d.name; says: @tr("Look through") + ", " + d.name; clicked => { Api.browse(d.id); } came => { chips.content-x = Seen.into(chips.content-x, self.absolute-position.x, self.width, chips.absolute-position.x, chips.width, chips.content-width); } }
+                        }
                     }
                 }
             }
