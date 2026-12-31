@@ -6,6 +6,7 @@ mod cast;
 mod eyes;
 mod glass;
 mod grab;
+mod headless;
 mod here;
 mod lens;
 mod va;
@@ -19,10 +20,10 @@ use wunoo_core::Node;
 #[cfg(test)]
 use wunoo_core::{Picture, Room};
 
-pub use cast::Cast;
 pub use eyes::{Eyes, Planes as Seen, Shot, Tones};
 pub use glass::Glass;
 pub use grab::Taken;
+pub use headless::{Headless, can_add as can_add_headless};
 pub use lens::{Found, Lens, Next, perhaps as has_camera, watch as watch_cameras};
 pub use crate::film::{Area, Looks, Showing};
 use crate::film::{self, Able, Look, Part, Plain, fit};
@@ -120,6 +121,22 @@ impl Film {
     }
 }
 
+/// What the desktop gives away under Wayland, or a headless virtual monitor.
+pub enum Cast {
+    Portal(cast::Cast),
+    Headless(Headless),
+}
+
+impl Cast {
+    pub fn new(fd: std::os::fd::OwnedFd, node: u32, wants: Option<(u32, u32)>) -> Result<Self> {
+        Ok(Self::Portal(cast::Cast::new(fd, node, wants)?))
+    }
+
+    pub fn headless(size: (u32, u32)) -> Result<Self> {
+        Ok(Self::Headless(Headless::new(size)?))
+    }
+}
+
 impl Showing {
     /// `hevc`, `pointer`: what the other side can do with, see `Msg::ScreenAsk`. `cast` is what
     /// the desktop gave away. Without it, the pictures come from X11.
@@ -132,10 +149,11 @@ impl Showing {
         tell: impl Fn(Looks) + Send + Sync + 'static,
     ) -> Result<Self> {
         match cast {
-            Some(c) => {
+            Some(Cast::Portal(c)) => {
                 let mouse = c.mouse();
                 Self::of(node, peer, id, sight, c, |_| Ok(mouse), tell)
             }
+            Some(Cast::Headless(h)) => Self::of(node, peer, id, sight, h, Here::new, tell),
             None => Self::of(node, peer, id, sight, Grabber::new()?, Here::new, tell),
         }
     }

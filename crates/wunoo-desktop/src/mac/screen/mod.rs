@@ -114,6 +114,10 @@ impl Cast {
     pub fn new(_: (), _: u32, _: Option<(u32, u32)>) -> Result<Self> {
         bail!("there is no such thing on a Mac")
     }
+
+    pub fn headless(_: (u32, u32)) -> Result<Self> {
+        bail!("there is no such thing on a Mac")
+    }
 }
 
 /// A camera of this computer.

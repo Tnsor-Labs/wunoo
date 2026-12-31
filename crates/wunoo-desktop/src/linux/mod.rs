@@ -25,6 +25,7 @@ pub mod mount;
 pub mod near;
 pub mod news;
 pub mod notify;
+mod outputs;
 mod own;
 pub mod paste;
 pub mod pinch;

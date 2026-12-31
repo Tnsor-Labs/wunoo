@@ -418,7 +418,7 @@ impl Cast {
         let end = Instant::now() + wait;
         let mut s = self.shared.state.lock();
         while !f(&s) {
-            s.check()?;
+            s.check_for(self.wants)?;
             if self.shared.told.wait_until(&mut s, end).timed_out() && !f(&s) {
                 bail!("no picture of the screen came");
             }
@@ -588,6 +588,16 @@ impl State {
             None => Ok(()),
         }
     }
+
+    /// Before any format is agreed for a requested virtual monitor, a PipeWire failure means the
+    /// desktop could not create a monitor of that size.
+    fn check_for(&self, wants: Option<(u32, u32)>) -> Result<()> {
+        if wants.is_some() && self.agreed.is_none() && let Some(why) = &self.failed {
+            tracing::debug!(?wants, "the desktop could not add a monitor: {why}");
+            bail!(say!("The desktop of this computer cannot add a monitor"));
+        }
+        self.check()
+    }
 }
 
 impl Source for Cast {
@@ -719,5 +729,20 @@ mod tests {
             .done();
         let a = unsafe { agreed(p.as_ptr().cast()) }.unwrap();
         assert_eq!(a, Agreed { size: (2560, 1440), pixels: BGRX, modifier: Some(0x0100_0000_0000_0002), subtype: RAW });
+    }
+
+    #[test]
+    fn initial_rejection_of_wanted_size_reports_cannot_add_monitor() {
+        let s = State { failed: Some("no more input formats".into()), ..Default::default() };
+        let err = s.check_for(Some((1080, 2400))).unwrap_err().to_string();
+        assert_eq!(err, "The desktop of this computer cannot add a monitor");
+        assert!(s.check_for(None).unwrap_err().to_string().contains("no more input formats"));
+
+        let after_agree = State {
+            agreed: Some(Agreed { size: (1080, 2400), pixels: BGRX, modifier: None, subtype: RAW }),
+            failed: Some("no more input formats".into()),
+            ..Default::default()
+        };
+        assert!(after_agree.check_for(Some((1080, 2400))).unwrap_err().to_string().contains("no more input formats"));
     }
 }

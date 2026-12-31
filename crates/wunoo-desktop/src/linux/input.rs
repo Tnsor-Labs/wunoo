@@ -14,12 +14,13 @@ use std::{
 
 use anyhow::{Context, Result};
 use wayland_client::{
-    Connection, Dispatch, EventQueue, QueueHandle, WEnum,
+    Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, event_created_child,
     globals::{GlobalListContents, registry_queue_init},
     protocol::{
         wl_keyboard::{self, KeyState, KeymapFormat, WlKeyboard},
+        wl_output::{self, WlOutput},
         wl_pointer::{Axis, AxisSource, ButtonState},
-        wl_registry::WlRegistry,
+        wl_registry::{self, WlRegistry},
         wl_seat::WlSeat,
     },
 };
@@ -27,9 +28,16 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
     zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1,
     zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
 };
-use wayland_protocols_wlr::virtual_pointer::v1::client::{
-    zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1,
-    zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
+use wayland_protocols_wlr::{
+    output_management::v1::client::{
+        zwlr_output_head_v1::{self, ZwlrOutputHeadV1},
+        zwlr_output_manager_v1::{self, ZwlrOutputManagerV1},
+        zwlr_output_mode_v1::{self, ZwlrOutputModeV1},
+    },
+    virtual_pointer::v1::client::{
+        zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1,
+        zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
+    },
 };
 use wunoo_core::{MouseButton, say};
 use x11rb::{
@@ -41,7 +49,7 @@ use x11rb::{
     rust_connection::RustConnection,
 };
 
-use super::{keyboard::Keyboard, letters::Letters, portal::{self, Allowed}, straight::Keys};
+use super::{keyboard::Keyboard, letters::Letters, outputs::Outputs, portal::{self, Allowed}, straight::Keys};
 use crate::{film::Area, input::{Fake, Lend, PULL_STEP, SHIFT, Steps, keysym}};
 
 const BUTTON_PRESS: u8 = 4;
@@ -303,7 +311,11 @@ struct Wayland {
     conn: Connection,
     queue: EventQueue<WaylandState>,
     state: WaylandState,
+    pointer_mgr: ZwlrVirtualPointerManagerV1,
     pointer: ZwlrVirtualPointerV1,
+    output_pointers: HashMap<u32, ZwlrVirtualPointerV1>,
+    active_output: Option<u32>,
+    pressed_on: HashMap<u32, Option<u32>>,
     keyboard: ZwpVirtualKeyboardV1,
     seat_keyboard: WlKeyboard,
     seat: WlSeat,
@@ -320,6 +332,8 @@ struct Wayland {
 struct WaylandState {
     keymap: Option<Vec<u8>>,
     group: u32,
+    outputs: Outputs,
+    removed_outputs: Vec<u32>,
 }
 
 impl Wayland {
@@ -333,7 +347,15 @@ impl Wayland {
         let keyboard_mgr: ZwpVirtualKeyboardManagerV1 = globals.bind(&qh, 1..=1, ()).with_context(missing)?;
         let seat_keyboard = seat.get_keyboard(&qh, ());
         let mut state = WaylandState::default();
+        globals.contents().with_list(|list| {
+            for g in list {
+                state.outputs.bind_global(globals.registry(), &qh, g.name, &g.interface, g.version);
+            }
+        });
         queue.roundtrip(&mut state)?;
+        if state.outputs.manager.is_some() && !state.outputs.done {
+            queue.roundtrip(&mut state)?;
+        }
 
         let (raw, board) = match state.keymap.take().and_then(|b| Keyboard::from_text(&b).ok().map(|k| (b, k))) {
             Some(pair) => pair,
@@ -349,7 +371,11 @@ impl Wayland {
             conn,
             queue,
             state,
+            pointer_mgr,
             pointer,
+            output_pointers: HashMap::new(),
+            active_output: None,
+            pressed_on: HashMap::new(),
             keyboard,
             seat_keyboard,
             seat,
@@ -388,7 +414,7 @@ impl Wayland {
         Ok(())
     }
 
-    /// Reads any compositor events (keymap or layout changes) without blocking.
+    /// Reads any compositor events (keymap, layout, or output changes) without blocking.
     fn sync(&mut self) -> Result<()> {
         let _ = self.queue.dispatch_pending(&mut self.state);
         if let Some(guard) = self.conn.prepare_read() {
@@ -400,6 +426,18 @@ impl Wayland {
                 let _ = self.queue.dispatch_pending(&mut self.state);
             } else {
                 drop(guard);
+            }
+        }
+        self.apply_state()
+    }
+
+    fn apply_state(&mut self) -> Result<()> {
+        for id in self.state.removed_outputs.drain(..) {
+            if let Some(p) = self.output_pointers.remove(&id) {
+                p.destroy();
+            }
+            if self.active_output == Some(id) {
+                self.active_output = None;
             }
         }
         if let Some(raw) = self.state.keymap.take() {
@@ -420,6 +458,39 @@ impl Wayland {
         Ok(())
     }
 
+    fn pointer_for_area(&mut self, area: Area) -> Result<()> {
+        self.sync()?;
+        if area.2 > 0 && area.3 > 0 && self.pointer_mgr.version() >= 2 {
+            if self.state.outputs.match_area(area).is_none() {
+                // Newly added outputs arrive on roundtrip 1 (wl_registry.global) and report geometry/name on roundtrip 2.
+                for _ in 0..2 {
+                    if self.queue.roundtrip(&mut self.state).is_ok() {
+                        self.apply_state()?;
+                    }
+                    if self.state.outputs.match_area(area).is_some() {
+                        break;
+                    }
+                }
+            }
+            if let Some(id) = self.state.outputs.match_area(area) {
+                if !self.output_pointers.contains_key(&id)
+                    && let Some(out) = self.state.outputs.wl.get(&id)
+                {
+                    let ptr = self.pointer_mgr.create_virtual_pointer_with_output(Some(&self.seat), Some(&out.proxy), &self.queue.handle(), ());
+                    self.output_pointers.insert(id, ptr);
+                }
+                self.active_output = Some(id);
+                return Ok(());
+            }
+        }
+        self.active_output = None;
+        Ok(())
+    }
+
+    fn ptr(&self, id: Option<u32>) -> &ZwlrVirtualPointerV1 {
+        id.and_then(|g| self.output_pointers.get(&g)).unwrap_or(&self.pointer)
+    }
+
     fn send_key(&mut self, code: u32, down: bool) {
         let Some(evdev) = code.checked_sub(8) else { return };
         self.keyboard.key(self.now(), evdev, if down { KeyState::Pressed } else { KeyState::Released }.into());
@@ -438,15 +509,18 @@ impl Wayland {
 }
 
 impl Fake for Wayland {
-    fn to(&mut self, _: Area, x: f32, y: f32) -> Result<()> {
+    fn to(&mut self, area: Area, x: f32, y: f32) -> Result<()> {
         const EXTENT: u32 = 10_000;
+        self.pointer_for_area(area)?;
         let at = |v: f32| ((v.clamp(0.0, 1.0) * EXTENT as f32) as u32).min(EXTENT - 1);
-        self.pointer.motion_absolute(self.now(), at(x), at(y), EXTENT, EXTENT);
-        self.pointer.frame();
+        let p = self.ptr(self.active_output);
+        p.motion_absolute(self.now(), at(x), at(y), EXTENT, EXTENT);
+        p.frame();
         Ok(())
     }
 
     fn by(&mut self, dx: f32, dy: f32) -> Result<()> {
+        self.active_output = None;
         self.pointer.motion(self.now(), dx.into(), dy.into());
         self.pointer.frame();
         Ok(())
@@ -458,36 +532,46 @@ impl Fake for Wayland {
             MouseButton::Middle => portal::MIDDLE,
             MouseButton::Right => portal::RIGHT,
         } as u32;
-        self.pointer.button(self.now(), b, if down { ButtonState::Pressed } else { ButtonState::Released });
-        self.pointer.frame();
+        let target = if down {
+            self.pressed_on.insert(b, self.active_output);
+            self.active_output
+        } else {
+            self.pressed_on.remove(&b).unwrap_or(self.active_output)
+        };
+        let p = self.ptr(target);
+        p.button(self.now(), b, if down { ButtonState::Pressed } else { ButtonState::Released });
+        p.frame();
         Ok(())
     }
 
     fn wheel(&mut self, right: f32, down: f32, fingers: bool) -> Result<()> {
+        let t = self.now();
         if fingers {
             let (r, d) = (right * PULL_STEP, down * PULL_STEP);
             if r != 0.0 || d != 0.0 {
-                self.pointer.axis_source(AxisSource::Finger);
+                let p = self.ptr(self.active_output);
+                p.axis_source(AxisSource::Finger);
                 if d != 0.0 {
-                    self.pointer.axis(self.now(), Axis::VerticalScroll, d.into());
+                    p.axis(t, Axis::VerticalScroll, d.into());
                 }
                 if r != 0.0 {
-                    self.pointer.axis(self.now(), Axis::HorizontalScroll, r.into());
+                    p.axis(t, Axis::HorizontalScroll, r.into());
                 }
-                self.pointer.frame();
+                p.frame();
             }
             return Ok(());
         }
         let (x, y) = self.clicks.add(right, down);
         if x != 0 || y != 0 {
-            self.pointer.axis_source(AxisSource::Wheel);
+            let p = self.ptr(self.active_output);
+            p.axis_source(AxisSource::Wheel);
             if y != 0 {
-                self.pointer.axis_discrete(self.now(), Axis::VerticalScroll, f64::from(y) * 15.0, y);
+                p.axis_discrete(t, Axis::VerticalScroll, f64::from(y) * 15.0, y);
             }
             if x != 0 {
-                self.pointer.axis_discrete(self.now(), Axis::HorizontalScroll, f64::from(x) * 15.0, x);
+                p.axis_discrete(t, Axis::HorizontalScroll, f64::from(x) * 15.0, x);
             }
-            self.pointer.frame();
+            p.frame();
         }
         Ok(())
     }
@@ -533,10 +617,15 @@ impl Fake for Wayland {
 
 impl Drop for Wayland {
     fn drop(&mut self) {
+        for (_, p) in self.output_pointers.drain() {
+            p.destroy();
+        }
         self.pointer.destroy();
+        self.pointer_mgr.destroy();
         self.keyboard.destroy();
         self.seat_keyboard.release();
         self.seat.release();
+        self.state.outputs.destroy(&self.conn);
         let _ = self.conn.flush();
     }
 }
@@ -560,7 +649,43 @@ fn memfd(bytes: &[u8]) -> Result<OwnedFd> {
 }
 
 impl Dispatch<WlRegistry, GlobalListContents> for WaylandState {
-    fn event(_: &mut Self, _: &WlRegistry, _: wayland_client::protocol::wl_registry::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(state: &mut Self, reg: &WlRegistry, event: wl_registry::Event, _: &GlobalListContents, _: &Connection, qh: &QueueHandle<Self>) {
+        if let Some(removed) = state.outputs.on_registry(reg, qh, event) {
+            state.removed_outputs.push(removed);
+        }
+    }
+}
+
+impl Dispatch<WlOutput, u32> for WaylandState {
+    fn event(state: &mut Self, _: &WlOutput, event: wl_output::Event, global: &u32, _: &Connection, _: &QueueHandle<Self>) {
+        state.outputs.on_wl_output(*global, event);
+    }
+}
+
+impl Dispatch<ZwlrOutputManagerV1, ()> for WaylandState {
+    fn event(state: &mut Self, _: &ZwlrOutputManagerV1, event: zwlr_output_manager_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        state.outputs.on_manager(event);
+    }
+
+    event_created_child!(WaylandState, ZwlrOutputManagerV1, [
+        zwlr_output_manager_v1::EVT_HEAD_OPCODE => (ZwlrOutputHeadV1, ()),
+    ]);
+}
+
+impl Dispatch<ZwlrOutputHeadV1, ()> for WaylandState {
+    fn event(state: &mut Self, head: &ZwlrOutputHeadV1, event: zwlr_output_head_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        state.outputs.on_head(head, event);
+    }
+
+    event_created_child!(WaylandState, ZwlrOutputHeadV1, [
+        zwlr_output_head_v1::EVT_MODE_OPCODE => (ZwlrOutputModeV1, ()),
+    ]);
+}
+
+impl Dispatch<ZwlrOutputModeV1, ()> for WaylandState {
+    fn event(state: &mut Self, mode: &ZwlrOutputModeV1, event: zwlr_output_mode_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        state.outputs.on_mode(mode, event);
+    }
 }
 
 impl Dispatch<WlSeat, ()> for WaylandState {
