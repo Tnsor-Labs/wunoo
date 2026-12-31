@@ -290,6 +290,7 @@ struct NowPage {
           }.layoutWeight(1)
         }
         .alignItems(VerticalAlign.Top)
+        .constraintSize({ maxWidth: 1240 })
         .padding(12)
       } else {
         Column({ space: 8 }) {
@@ -675,11 +676,21 @@ struct FilesPage {
   @Local w: Wunoo = wunoo;
 
   build() {
-    if (this.w.folder !== null) {
-      FolderView({ folder: this.w.folder })
-    } else {
-      this.own()
+    // On a computer a name would be far from what can be done with it.
+    Column() {
+      Column() {
+        if (this.w.folder !== null) {
+          FolderView({ folder: this.w.folder })
+        } else {
+          this.own()
+        }
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 840 })
+      .layoutWeight(1)
     }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
