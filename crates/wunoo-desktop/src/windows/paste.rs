@@ -530,7 +530,14 @@ impl IStream_Impl for Reading_Impl {
 mod tests {
     use std::fs;
 
-    use windows::Win32::{Foundation::CLIPBRD_E_CANT_OPEN, System::Ole::{OleGetClipboard, ReleaseStgMedium}};
+    use windows::Win32::{
+        Foundation::CLIPBRD_E_CANT_OPEN,
+        System::{
+            DataExchange::{CountClipboardFormats, GetClipboardOwner, GetClipboardSequenceNumber},
+            Ole::{OleGetClipboard, ReleaseStgMedium},
+        },
+        UI::WindowsAndMessaging::GetClassNameW,
+    };
 
     use super::*;
     use crate::pair::two;
@@ -569,12 +576,17 @@ mod tests {
                 assert!(std::time::Instant::now() < end, "nothing to paste");
                 thread::sleep(AGAIN);
             };
-            // Another program may just be looking at it. Everybody asks again then. Once Windows also
-            // said that there are no files, right after it had said that there are.
+            // Another program may just be looking at it. Everybody asks again then. Twice Windows also
+            // said that there are no files, right after it had said that there are. Nobody knows why, so
+            // it is told whose the clipboard is by then, and whether that is still the same one.
+            let number = GetClipboardSequenceNumber();
             let get = |what: &FORMATETC| loop {
                 match OleGetClipboard().and_then(|o| o.GetData(what)) {
                     Err(e) if [CLIPBRD_E_CANT_OPEN, DV_E_FORMATETC].contains(&e.code()) && std::time::Instant::now() < end => {
-                        println!("asks again: {e:#}");
+                        let mut class = [0; 64];
+                        let n = GetClipboardOwner().map_or(0, |w| GetClassNameW(w, &mut class)) as usize;
+                        let (now, owner) = (GetClipboardSequenceNumber(), String::from_utf16_lossy(&class[..n]));
+                        println!("asks again for {} of {}: {:x}, it was number {number} and is {now}, of {owner:?} with {} formats", what.lindex, what.cfFormat, e.code().0, CountClipboardFormats());
                         thread::sleep(AGAIN);
                     }
                     m => break m.unwrap(),
