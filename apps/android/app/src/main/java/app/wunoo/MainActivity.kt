@@ -1,6 +1,9 @@
 package app.wunoo
 
 import android.app.ActivityOptions
+import app.wunoo.ui.WIDEST
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -211,11 +214,11 @@ internal fun App(made: WunooState? = null, first: Int = 0, wish: String? = null)
         val wide = maxWidth >= 600.dp
         Row(Modifier.fillMaxSize()) {
         if (wide && s.known && s.paired.isNotEmpty() && !adding && s.code == null) Tabs(tab, true, { wishing = true }) { tab = it }
-        Column(Modifier.weight(1f).fillMaxHeight()) {
+        Column(Modifier.weight(1f).fillMaxHeight().wrapContentWidth().widthIn(max = WIDEST).fillMaxWidth()) {
             // Otherwise it would seem for a moment as if all devices were forgotten.
             if (!s.known) return@Column
             if (s.paired.isEmpty() || adding || s.code != null) {
-                PairScreen(s, onCancel = if (adding) ({ adding = false }) else null)
+                PairScreen(s, made = if (made != null) "wunoo://pair?made=up&n=This%20tablet" else null, onCancel = if (adding) ({ adding = false }) else null)
                 return@Column
             }
             // Pages come from the side they are on in the bar below.

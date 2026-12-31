@@ -133,7 +133,7 @@ private fun How(t: Taken) {
 
 /** Always dark on white, as many cameras read no other. */
 @Composable
-private fun Code(text: String, modifier: Modifier) {
+fun Code(text: String, modifier: Modifier) {
     val dots = remember(text) { Encoder.encode(text, ErrorCorrectionLevel.M).matrix }
     val what = say("The code for the other phone")
     Canvas(modifier.aspectRatio(1f).clip(RoundedCornerShape(28.dp)).background(Color.White).semantics { contentDescription = what }) {

@@ -7,6 +7,8 @@ apk=$1 to=$2 only=${3:-}
 mkdir -p "$to"
 adb install -r -g "$apk" >/dev/null
 adb shell settings put secure immersive_mode_confirmations confirmed
+# Another program there may not answer, and Android would say so on top of every page.
+adb shell settings put global hide_error_dialogs 1
 # Or the first ones are of a screen that is off.
 adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
@@ -55,6 +57,19 @@ for size in "phone 1080x2400 420 1.0" "small 720x1280 320 1.3" "large 720x1600 3
     take "$1-call" call-rings 0 no
     take "$1-call-here" call-here 0 no
 done
+# DeX, or another large screen: nothing may be pulled wide there.
+dpi=160
+adb shell wm size 1920x1080; adb shell wm density 160; adb shell settings put system font_scale 1.0
+sleep 2
+take dex-now several 0 no
+take dex-one one 0 no
+take dex-plain plain 0 yes
+take dex-first first 0 yes
+take dex-send send 0 no
+take dex-touchpad several 1 no
+take dex-files several 2 no
+take dex-find find 2 no
+take dex-settings several 3 no
 # Whoever holds it on its side has to find the button that ends the call, too.
 dpi=320
 adb shell wm size 1280x720; adb shell wm density 320; adb shell settings put system font_scale 1.3

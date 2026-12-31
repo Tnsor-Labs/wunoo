@@ -919,6 +919,10 @@ object Wunoo {
         }
     }
 
+    /** For another device to scan. Whoever shows it closes it again. */
+    fun pairLink(): String? = node?.createPairLink()
+    fun closePairLink() { node?.closePairLink() }
+
     fun confirmCode(matches: Boolean) {
         val c = _state.value.code ?: return
         node?.pairConfirm(c.peer, matches)

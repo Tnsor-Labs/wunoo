@@ -265,6 +265,13 @@ val largeLetters: Boolean
 val onItsSide: Boolean
     @Composable @ReadOnlyComposable get() = LocalConfiguration.current.run { screenHeightDp < 480 && screenWidthDp > screenHeightDp }
 
+/** A window as on a computer: a tablet on its side, or DeX. There is room for two things beside each other. */
+val roomy: Boolean
+    @Composable @ReadOnlyComposable get() = LocalConfiguration.current.screenWidthDp >= 840
+
+/** No page gets wider than that, or what belongs together would be far apart. */
+val WIDEST = 1240.dp
+
 @Composable
 fun Txt(
     text: String,

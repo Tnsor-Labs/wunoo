@@ -1,6 +1,8 @@
 package app.wunoo.ui
 
 import app.wunoo.say
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -93,21 +95,28 @@ fun SendSheet(s: WunooState, keys: FocusRequester = remember { FocusRequester() 
     val parcel = last ?: return
     val p = palette
     BackHandler(open) { Wunoo.keepIt() }
+    // At the bottom, where the thumb is. In a wide window that is far away, and it lies in the middle.
+    val wide = LocalConfiguration.current.run { screenWidthDp >= 600 && screenHeightDp >= 480 }
+    val shape = if (wide) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Box(
         Modifier.fillMaxSize().background(Color(0xFF12152A).copy(alpha = .55f * (1 - rise.value)))
             .then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { Wunoo.keepIt() } } else Modifier),
-        Alignment.BottomCenter,
+        if (wide) Alignment.Center else Alignment.BottomCenter,
     ) {
         Column(
-            Modifier.statusBarsPadding().padding(top = 24.dp).fillMaxWidth()
-                .graphicsLayer { translationY = rise.value * size.height }
+            Modifier.statusBarsPadding().padding(top = 24.dp)
+                .then(if (wide) Modifier.navigationBarsPadding().padding(bottom = 24.dp).widthIn(max = 520.dp) else Modifier).fillMaxWidth()
+                .graphicsLayer {
+                    translationY = rise.value * if (wide) 48.dp.toPx() else size.height
+                    if (wide) alpha = 1 - rise.value
+                }
                 .semantics { paneTitle = question(parcel) }
                 .focusRequester(keys).focusGroup()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .clip(shape)
                 .background(p.ground)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
+                .then(if (wide) Modifier else Modifier.navigationBarsPadding())
                 .padding(16.dp),
             Arrangement.spacedBy(6.dp),
         ) {

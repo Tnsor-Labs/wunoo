@@ -1,6 +1,9 @@
 package app.wunoo.ui
 
 import app.wunoo.say
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.aspectRatio
 import android.Manifest.permission
 import android.annotation.SuppressLint
 import android.content.ComponentName
@@ -45,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,7 +95,12 @@ import uniffi.wunoo.PeerStatus
 
 /** Pairing: scan, pick a nearby device, or type an address. */
 @Composable
-fun PairScreen(s: WunooState, modifier: Modifier = Modifier, onCancel: (() -> Unit)?) {
+fun PairScreen(
+    s: WunooState, modifier: Modifier = Modifier,
+    /** Instead of the real code, for pictures of this page. */
+    made: String? = null,
+    onCancel: (() -> Unit)?,
+) {
     val p = palette
     val context = LocalContext.current
     val code = s.code
@@ -101,8 +110,8 @@ fun PairScreen(s: WunooState, modifier: Modifier = Modifier, onCancel: (() -> Un
             Txt(code.code, style = Type.display.copy(fontSize = 56.sp, lineHeight = 64.sp, letterSpacing = 6.sp))
             if (code.waiting) Txt(say("Now confirm on {}.", code.name), color = p.muted)
             else {
-                Pill(say("They match"), Modifier.fillMaxWidth(), p.here, p.onHere) { Wunoo.confirmCode(true) }
-                Pill(say("They don't"), Modifier.fillMaxWidth(), p.surface) { Wunoo.confirmCode(false) }
+                Pill(say("They match"), Modifier.widthIn(max = 420.dp).fillMaxWidth(), p.here, p.onHere) { Wunoo.confirmCode(true) }
+                Pill(say("They don't"), Modifier.widthIn(max = 420.dp).fillMaxWidth(), p.surface) { Wunoo.confirmCode(false) }
             }
         }
         return
@@ -111,13 +120,11 @@ fun PairScreen(s: WunooState, modifier: Modifier = Modifier, onCancel: (() -> Un
     if (giving) return GiveScreen(modifier) { giving = false }
     var scanning by remember { mutableStateOf(false) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { scanning = it }
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-        Arrangement.spacedBy(14.dp),
-    ) {
-        Txt(if (s.pairing) say("Pairing…") else say("Pair a device"), Modifier.padding(top = 12.dp), Type.display)
+    // Stays when the window gets another size, and the page another shape.
+    var address by rememberSaveable { mutableStateOf("") }
+    val scan = @Composable { high: Dp ->
         Txt(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine), color = p.muted)
-        Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(28.dp)).background(p.here), Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(high).clip(RoundedCornerShape(28.dp)).background(p.here), Alignment.Center) {
             if (scanning && !s.pairing) Scanner(Modifier.fillMaxSize()) {
                 scanning = false
                 Wunoo.pairWithLink(it)
@@ -128,6 +135,8 @@ fun PairScreen(s: WunooState, modifier: Modifier = Modifier, onCancel: (() -> Un
             }
         }
         s.pairError?.let { Txt(it, color = p.danger) }
+    }
+    val rest = @Composable {
         if (s.nearby.isNotEmpty()) {
             Txt(say("On this network"), style = Type.title)
             for (d in s.nearby) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +148,6 @@ fun PairScreen(s: WunooState, modifier: Modifier = Modifier, onCancel: (() -> Un
             Pill(say("Give"), fill = p.surface, icon = R.drawable.ic_send) { giving = true }
         }
         Txt(say("No camera, or nothing found? Enter the other device's address or link."), color = p.muted)
-        var address by remember { mutableStateOf("") }
         val connect = {
             if (address.trim().startsWith("wunoo:")) Wunoo.pairWithLink(address) else Wunoo.pairAddress(address)
         }
@@ -149,6 +157,55 @@ fun PairScreen(s: WunooState, modifier: Modifier = Modifier, onCancel: (() -> Un
         }
         if (onCancel != null) Pill(say("Cancel"), Modifier.fillMaxWidth().padding(bottom = 24.dp), p.surface, onClick = onCancel)
     }
+    val roomy = roomy
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = 1040.dp).padding(horizontal = 20.dp),
+        Arrangement.spacedBy(14.dp, if (roomy) Alignment.CenterVertically else Alignment.Top),
+    ) {
+        Txt(if (s.pairing) say("Pairing…") else say("Pair a device"), Modifier.padding(top = 12.dp), Type.display)
+        // Such a screen is seldom held up to another one. It is rather the one that shows a code, as a computer does.
+        if (roomy) Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(40.dp)) {
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(p.surface).padding(28.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
+            ) {
+                val link = made ?: ownLink()
+                val at = Modifier.widthIn(max = 300.dp).fillMaxWidth()
+                if (link != null) Code(link, at) else Spacer(at.aspectRatio(1f))
+                Txt(say("Scan with your phone"), Modifier.fillMaxWidth().padding(top = 8.dp), Type.title)
+                Txt(say("Open Wunoo on the phone and point it at this code. It joins all the devices you already have."), Modifier.fillMaxWidth(), color = p.muted)
+            }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) {
+                scan(200.dp)
+                rest()
+            }
+        } else {
+            scan(300.dp)
+            rest()
+        }
+    }
+}
+
+/** What another device scans to be paired with this one. It is good for ten minutes, and only while it is seen. */
+@Composable
+private fun ownLink(): String? {
+    var link by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LifecycleStartEffect(Unit) {
+        val shows = scope.launch {
+            while (true) {
+                link = Wunoo.pairLink()
+                // Right after the start there is none yet.
+                delay(if (link == null) 300 else 9 * 60_000L)
+            }
+        }
+        onStopOrDispose {
+            shows.cancel()
+            link = null
+            Wunoo.closePairLink()
+        }
+    }
+    return link
 }
 
 @Composable
@@ -293,10 +350,7 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
         then = null
     }
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).wrapContentWidth(Alignment.Start).widthIn(max = 640.dp),
-        Arrangement.spacedBy(6.dp),
-    ) {
+    val allowed = @Composable {
         fun allow(a: Ability): Unit = when (val ask = a.ask) {
             is Ask.Permissions -> request.launch(arrayOf(*ask.names))
             is Ask.Tap -> ask.yes()
@@ -369,6 +423,8 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
             ) { Visits.allow(context, d.id, it) }
         }
 
+    }
+    val elsewhere = @Composable {
         // Before Android 13, only the user could put them there.
         if (Build.VERSION.SDK_INT >= 33) {
             Txt(say("In the control centre"), Modifier.padding(top = 16.dp), Type.title)
@@ -382,7 +438,10 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
             Pill(say("Add"), fill = p.surface) { HomeWidget.pin(context) }
         }
 
-        Txt(say("Devices"), Modifier.padding(top = 16.dp, bottom = 4.dp), Type.title)
+    }
+    val roomy = roomy
+    val devices = @Composable {
+        Txt(say("Devices"), Modifier.padding(top = if (roomy) 12.dp else 16.dp, bottom = 4.dp), Type.title)
         for (d in s.paired) {
             var sure by remember(d.id) { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -404,6 +463,21 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
             Field(name, say("Name"), Modifier.weight(1f), { Wunoo.setName(name) }) { name = it }
             Pill(say("Save"), fill = p.surface, enabled = name.isNotBlank() && name != s.name) { Wunoo.setName(name) }
         }
+    }
+
+    val page = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+    // Beside each other the devices are at the top, too.
+    if (roomy) Row(page, Arrangement.spacedBy(48.dp)) {
+        Column(Modifier.weight(1f).padding(bottom = 32.dp), Arrangement.spacedBy(6.dp)) { allowed() }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+            devices()
+            elsewhere()
+            Spacer(Modifier.height(32.dp))
+        }
+    } else Column(page.wrapContentWidth(Alignment.Start).widthIn(max = 640.dp), Arrangement.spacedBy(6.dp)) {
+        allowed()
+        elsewhere()
+        devices()
     }
 }
 

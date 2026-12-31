@@ -98,8 +98,8 @@ fun TouchpadScreen(s: WunooState, modifier: Modifier = Modifier) {
         }
     }
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
-        // On its side all of that is in one line, as the height is for the fingers.
-        if (low) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        // On its side all of that is in one line, as the height is for the fingers. In a wide window it would be far apart.
+        if (low || roomy) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             kinds(Modifier)
             if (s.computers.size > 1) Spacer(Modifier.width(12.dp))
             computers()

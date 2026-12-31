@@ -1,6 +1,9 @@
 package app.wunoo.ui
 
 import app.wunoo.say
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -86,7 +89,8 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
         s.photos.flatMap { (on, all) -> all.orEmpty().map { on to it } }.sortedByDescending { it.second.takenMs }.take(24)
     }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val roomy = roomy
+    val begin: LazyListScope.() -> Unit = {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.idle).padding(20.dp)) {
                 Txt(if (only != null) say("Send to {}", only.name) else say("Send to any device"), style = Type.title, color = p.onIdle)
@@ -122,11 +126,17 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
         }
         if (s.online.isNotEmpty()) item {
             Pill(say("Find on all devices"), Modifier.fillMaxWidth().padding(top = 10.dp), p.here, p.onHere, R.drawable.ic_search) { Wunoo.findEverywhere("") }
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            val gap = Arrangement.spacedBy(8.dp)
+            val names = @Composable {
                 Txt(say("Look through"), Modifier.padding(start = 8.dp), color = p.muted)
                 for (d in s.online) Pill(d.name, fill = p.surface) { Wunoo.browse(d.id) }
             }
+            // A mouse does not push a row aside, so there all of them are seen.
+            if (roomy) FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), gap, gap, itemVerticalAlignment = Alignment.CenterVertically) { names() }
+            else Row(Modifier.fillMaxWidth().padding(top = 10.dp).horizontalScroll(rememberScrollState()), gap, Alignment.CenterVertically) { names() }
         }
+    }
+    val come: LazyListScope.() -> Unit = {
         if (latest.isNotEmpty()) item {
             Txt(say("Latest photos on {}", latest.map { it.first }.distinct().singleOrNull()?.let(Wunoo::nameOf) ?: say("your phones")), Modifier.padding(start = 8.dp, top = 16.dp, bottom = 10.dp), Type.title, lines = 1)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -160,7 +170,19 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
             items(bin, key = { it.at.path }) { Box(Modifier.animateItem()) { Deleted(it) } }
         }
     }
+    val between = Arrangement.spacedBy(4.dp)
+    // What one does on one side, and what has come on the other.
+    if (roomy) Row(modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(28.dp)) {
+        LazyColumn(Modifier.weight(2f), verticalArrangement = between, content = begin)
+        LazyColumn(Modifier.weight(3f), verticalArrangement = between, content = come)
+    } else LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = between) {
+        begin()
+        come()
+    }
 }
+
+/** Not so wide that a name and what can be done with it are far apart. */
+private fun Modifier.list() = fillMaxSize().wrapContentWidth().widthIn(max = 840.dp).padding(horizontal = 12.dp)
 
 /** A folder on another device. If it lends its files they can be opened where they are, and with [changes] also be changed there. */
 @Composable
@@ -178,7 +200,7 @@ private fun Browser(f: WunooState.Folder, away: Boolean, changes: Boolean?, modi
         Wunoo.findInFolder(typed)
     }
     BackHandler { Wunoo.browseUp() }
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+    Column(modifier.list()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Round(R.drawable.ic_back, if (f.find.isNotEmpty()) say("End the search") else if (name.isEmpty()) say("Back to files") else say("Up one folder"), p.ink) { Wunoo.browseUp() }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
@@ -271,7 +293,7 @@ private fun Everywhere(q: WunooState.Search, s: WunooState, modifier: Modifier) 
     val here = q.all[HERE]
     val waits = q.all.values.filter { f -> f.entries == null && s.online.any { it.id == f.on } }.map { name(it.on) }
     val closed = q.all.values.filter { it.problem != null }.map { name(it.on) }
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+    Column(modifier.list()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Round(R.drawable.ic_back, say("Back to files"), p.ink) { Wunoo.browseUp() }
             Txt(say("On all your devices"), Modifier.weight(1f).padding(start = 4.dp), Type.title, lines = 1)
