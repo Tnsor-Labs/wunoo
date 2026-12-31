@@ -406,19 +406,18 @@ export component Switch inherits Rectangle {
     width: 46px;
     height: 28px;
     border-radius: 14px;
-    // Where everything has to stand out, only the one that is on is filled.
-    property <bool> hollow: Theme.strong && !root.on;
-    background: hollow ? transparent : root.on ? Theme.here : Theme.edge;
-    border-width: hollow ? 2px : 0px;
-    border-color: Theme.ink;
+    // Only the one that is on is filled. In the dark a filled one that is off would shine more than one that is on.
+    background: root.on ? Theme.here : Theme.here.with-alpha(0);
+    border-width: root.on ? 0px : 2px;
+    border-color: Theme.edge;
     animate background { duration: Theme.quick; }
     Rectangle {
-        x: root.on ? 21px : 3px;
-        width: 22px;
-        height: 22px;
-        border-radius: 11px;
-        background: root.hollow ? Theme.ink : #ffffff;
-        animate x { duration: Theme.quick; easing: ease-out; }
+        x: root.on ? 21px : 6px;
+        width: root.on ? 22px : 16px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.on ? #ffffff : Theme.edge;
+        animate x, width, background { duration: Theme.quick; easing: ease-out; }
     }
     if root.focused: Rectangle {
         x: -3px;

@@ -532,11 +532,9 @@ private fun Choice(title: String, what: String, on: Boolean, set: (Boolean) -> U
     Line(title, what, Modifier.toggleable(on, keys, null, role = Role.Switch, onValueChange = set), beside = true) {
         Switch(
             on, null, Modifier.indication(keys, Ringed()),
-            // With something in it, it is as large as when it is on.
-            thumbContent = {},
+            // Only the one that is on is filled. In the dark a filled one that is off would shine more than one that is on.
             colors = SwitchDefaults.colors(
-                checkedTrackColor = p.here, checkedThumbColor = p.onHere, uncheckedTrackColor = if (p.strong) Color.Transparent else p.edge, uncheckedBorderColor = p.edge,
-                uncheckedThumbColor = if (p.strong) p.ink else Color.White,
+                checkedTrackColor = p.here, checkedThumbColor = p.onHere, uncheckedTrackColor = Color.Transparent, uncheckedBorderColor = p.edge, uncheckedThumbColor = p.edge,
             ),
         )
     }
