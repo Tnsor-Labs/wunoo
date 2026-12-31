@@ -218,7 +218,7 @@ internal fun App(made: WunooState? = null, first: Int = 0, wish: String? = null)
             // Otherwise it would seem for a moment as if all devices were forgotten.
             if (!s.known) return@Column
             if (s.paired.isEmpty() || adding || s.code != null) {
-                PairScreen(s, made = if (made != null) "wunoo://pair?made=up&n=This%20tablet" else null, onCancel = if (adding) ({ adding = false }) else null)
+                PairScreen(s, made = if (made != null) "wunoo://pair?made=up&n=This%20tablet" else null, shown = made != null && first == 1, onCancel = if (adding) ({ adding = false }) else null)
                 return@Column
             }
             // Pages come from the side they are on in the bar below.

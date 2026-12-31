@@ -99,6 +99,7 @@ fun PairScreen(
     s: WunooState, modifier: Modifier = Modifier,
     /** Instead of the real code, for pictures of this page. */
     made: String? = null,
+    shown: Boolean = false,
     onCancel: (() -> Unit)?,
 ) {
     val p = palette
@@ -122,16 +123,35 @@ fun PairScreen(
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { scanning = it }
     // Stays when the window gets another size, and the page another shape.
     var address by rememberSaveable { mutableStateOf("") }
+    // Two phones need no computer for it: one shows a code, and the other one scans it.
+    var showing by rememberSaveable { mutableStateOf(shown) }
+    val roomy = roomy
+    val look = {
+        showing = false
+        val granted = ContextCompat.checkSelfPermission(context, permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (granted) scanning = true else camera.launch(permission.CAMERA)
+    }
+    val show = @Composable {
+        val link = made ?: ownLink()
+        val at = Modifier.widthIn(max = 300.dp).fillMaxWidth()
+        if (link != null) Code(link, at) else Spacer(at.aspectRatio(1f))
+    }
     val scan = @Composable { high: Dp ->
-        Txt(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine), color = p.muted)
-        Box(Modifier.fillMaxWidth().height(high).clip(RoundedCornerShape(28.dp)).background(p.here), Alignment.Center) {
-            if (scanning && !s.pairing) Scanner(Modifier.fillMaxSize()) {
-                scanning = false
-                Wunoo.pairWithLink(it)
-            }
-            else Pill(if (s.pairing) say("Connecting") else say("Scan the code"), fill = p.there, ink = p.onThere, enabled = !s.pairing) {
-                val granted = ContextCompat.checkSelfPermission(context, permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                if (granted) scanning = true else camera.launch(permission.CAMERA)
+        if (showing && !roomy) {
+            Txt(say("Open Wunoo on the other device, choose “Scan the code” and point it at this one. It joins all the devices you already have."), color = p.muted)
+            Box(Modifier.fillMaxWidth(), Alignment.Center) { show() }
+            Pill(if (s.pairing) say("Connecting") else say("Scan the code"), Modifier.fillMaxWidth(), p.surface, enabled = !s.pairing, onClick = look)
+        } else {
+            Txt(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine), color = p.muted)
+            Box(Modifier.fillMaxWidth().height(high).clip(RoundedCornerShape(28.dp)).background(p.here), Alignment.Center) {
+                if (scanning && !s.pairing) Scanner(Modifier.fillMaxSize()) {
+                    scanning = false
+                    Wunoo.pairWithLink(it)
+                }
+                else Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+                    Pill(if (s.pairing) say("Connecting") else say("Scan the code"), fill = p.there, ink = p.onThere, enabled = !s.pairing, onClick = look)
+                    if (!roomy && !s.pairing) Pill(say("Show my code"), fill = p.surface) { showing = true }
+                }
             }
         }
         s.pairError?.let { Txt(it, color = p.danger) }
@@ -157,7 +177,6 @@ fun PairScreen(
         }
         if (onCancel != null) Pill(say("Cancel"), Modifier.fillMaxWidth().padding(bottom = 24.dp), p.surface, onClick = onCancel)
     }
-    val roomy = roomy
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = 1040.dp).padding(horizontal = 20.dp),
         Arrangement.spacedBy(14.dp, if (roomy) Alignment.CenterVertically else Alignment.Top),
@@ -169,9 +188,7 @@ fun PairScreen(
                 Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(p.surface).padding(28.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
             ) {
-                val link = made ?: ownLink()
-                val at = Modifier.widthIn(max = 300.dp).fillMaxWidth()
-                if (link != null) Code(link, at) else Spacer(at.aspectRatio(1f))
+                show()
                 Txt(say("Scan with your phone"), Modifier.fillMaxWidth().padding(top = 8.dp), Type.title)
                 Txt(say("Open Wunoo on the phone and point it at this code. It joins all the devices you already have."), Modifier.fillMaxWidth(), color = p.muted)
             }

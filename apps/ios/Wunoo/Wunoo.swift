@@ -273,6 +273,16 @@ import UserNotifications
     }
 
     /// A link, or the address of the other device.
+    /// For another device to scan. Whoever shows it closes it again.
+    func ownLink() -> String? {
+        #if DEBUG
+        if Wunoo.pretends { return "wunoo://pair?made=up&n=This%20phone" }
+        #endif
+        return node?.createPairLink()
+    }
+
+    func closeLink() { node?.closePairLink() }
+
     func pair(with typed: String) {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         pairError = nil
@@ -610,7 +620,7 @@ extension Wunoo {
         func one(_ id: String, _ name: String, _ kind: DeviceKind, _ status: PeerStatus, _ battery: UInt8?, _ signal: Signal? = nil) -> Peer {
             Peer(id: id, name: name, kind: kind, os: "", status: status, battery: battery, charging: false, signal: signal, camera: kind == .phone, microphone: false, along: true, bluetooth: false)
         }
-        if ProcessInfo.processInfo.environment["WUNOO_PRETEND"] == "first" {
+        if ["first", "code"].contains(ProcessInfo.processInfo.environment["WUNOO_PRETEND"]) {
             peers = [one("d", "Living room tablet", .tablet, .nearby, nil)]
             return
         }

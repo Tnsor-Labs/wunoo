@@ -2008,6 +2008,10 @@ msgstr "Abra as definições de Bluetooth deste computador"
 msgid "{} did not answer by Bluetooth. Check that it is on there, and close by"
 msgstr "{} não respondeu por Bluetooth. Verifique se está ligado lá, e perto"
 
+#: crates/wunoo-desktop/src/linux/input.rs
+msgid "This desktop does not let other devices use it"
+msgstr "Este ambiente de trabalho não deixa outros dispositivos usá-lo"
+
 #: crates/wunoo-desktop/src/linux/paste.rs
 msgid "{} does not have them any more"
 msgstr "{} já não os tem"
@@ -2026,17 +2030,11 @@ msgid "PipeWire opens no stream"
 msgstr "O PipeWire não abre nenhum fluxo"
 
 #: crates/wunoo-desktop/src/linux/portal.rs
-msgid "This desktop does not let other devices use it"
-msgstr "Este ambiente de trabalho não deixa outros dispositivos usá-lo"
-
 msgid "This desktop does not let programs show the screen"
 msgstr "Este ambiente de trabalho não deixa programas mostrar o ecrã"
 
 msgid "It can be seen, but not used: that was not allowed on that computer"
 msgstr "Pode ser visto, mas não usado: isso não foi permitido nesse computador"
-
-msgid "It can be seen, but not used: the desktop of that computer has no way for that"
-msgstr "Pode ser visto, mas não usado: o ambiente de trabalho desse computador não tem forma de o fazer"
 
 #: crates/wunoo-desktop/src/linux/screen/cast.rs
 msgid "The screen cannot be shown under Wayland"
@@ -2393,9 +2391,6 @@ msgstr "Está a falar neste {}"
 
 msgid "Bringing it here through {}"
 msgstr "A trazê-la para aqui através de {}"
-
-msgid "you"
-msgstr "si"
 
 msgid "To talk here, a computer with Wunoo and Linux has to be near {}, and paired with it by Bluetooth."
 msgstr "Para falar aqui, um computador com o Wunoo e Linux tem de estar perto de {}, e emparelhado com ele por Bluetooth."
@@ -3203,20 +3198,20 @@ msgid "Send the text to"
 msgstr "Enviar o texto para"
 
 #: apps/android/app/src/main/java/app/wunoo/ui/Setup.kt
-msgid "Pairing…"
-msgstr "A emparelhar…"
-
-msgid "Pair a device"
-msgstr "Emparelhar um dispositivo"
-
-msgid "On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both."
-msgstr "Num computador, o Wunoo mostra um código: aponte-lhe este {}. Outro telemóvel aparece em baixo quando o Wunoo estiver aberto nos dois."
+msgid "Open Wunoo on the other device, choose “Scan the code” and point it at this one. It joins all the devices you already have."
+msgstr "Abra o Wunoo no outro dispositivo, escolha “Ler o código” e aponte-o para este. Junta-se a todos os dispositivos que já tem."
 
 msgid "Connecting"
 msgstr "A ligar"
 
 msgid "Scan the code"
 msgstr "Ler o código"
+
+msgid "On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both."
+msgstr "Num computador, o Wunoo mostra um código: aponte-lhe este {}. Outro telemóvel aparece em baixo quando o Wunoo estiver aberto nos dois."
+
+msgid "Show my code"
+msgstr "Mostrar o meu código"
 
 msgid "No Wunoo there yet?"
 msgstr "Ainda não há Wunoo lá?"
@@ -3229,6 +3224,12 @@ msgstr "Dar"
 
 msgid "No camera, or nothing found? Enter the other device's address or link."
 msgstr "Sem câmara, ou nada encontrado? Escreva o endereço ou o link do outro dispositivo."
+
+msgid "Pairing…"
+msgstr "A emparelhar…"
+
+msgid "Pair a device"
+msgstr "Emparelhar um dispositivo"
 
 msgid "Messages, notifications and media"
 msgstr "Mensagens, notificações e música"

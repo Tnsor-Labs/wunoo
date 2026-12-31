@@ -1,11 +1,16 @@
 import AVFoundation
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 /// The first page, and the way to one more device.
 struct PairPage: View {
     @EnvironmentObject private var w: Wunoo
     @Environment(\.palette) private var p
+    @Environment(\.horizontalSizeClass) private var wide
+    @Environment(\.dynamicTypeSize) private var letters
     @State private var scans = false
+    /// Its own code, for another one to scan.
+    @State private var shows = ProcessInfo.processInfo.environment["WUNOO_PRETEND"] == "code"
     @State private var typed = ""
     /// Not the first one.
     private let another: Bool
@@ -14,55 +19,129 @@ struct PairPage: View {
 
     var body: some View {
         ScrollView {
+            // With very large letters there is no room beside it.
+            let two = wide == .regular && !letters.isAccessibilitySize
             VStack(alignment: .leading, spacing: 16) {
                 Text(another ? say("Pair another device") : say("Pair a device")).font(.display).accessibilityAddTraits(.isHeader)
-                Text(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine)).foregroundStyle(p.muted)
-                ZStack {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(p.here)
-                    if scans { Scanner { scans = false; w.pair(with: $0) }.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) } else {
-                        Button(say("Scan the code")) { scan() }.buttonStyle(PillStyle(fill: p.mark, ink: p.onMark))
-                    }
-                }
-                .frame(height: 240)
-                if w.pairing && w.code == nil {
-                    HStack(spacing: 12) { ProgressView(); Text(say("Pairing…")).font(.strong) }
-                }
-                if let e = w.pairError { Text(e).foregroundStyle(p.danger) }
-                if !w.nearby.isEmpty {
-                    Text(say("On this network")).font(.heading).accessibilityAddTraits(.isHeader)
-                    ForEach(w.nearby) { d in
-                        Button { w.pair(d) } label: {
-                            HStack(spacing: 14) {
-                                Image(systemName: kindIcon(d.kind)).font(.system(size: 20, weight: .medium)).frame(width: 28)
-                                Text(d.name).font(.strong)
-                                Spacer()
-                                Text(say("Pair")).font(.strong)
-                            }
-                            .padding(18).slab(p.idle, p.onIdle)
+                if two {
+                    HStack(alignment: .top, spacing: 32) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            OwnCode()
+                            Text(say("Scan with your phone")).font(.heading).padding(.top, 8).accessibilityAddTraits(.isHeader)
+                            Text(say("Open Wunoo on the phone and point it at this code. It joins all the devices you already have.")).foregroundStyle(p.muted)
                         }
-                        .buttonStyle(Gives())
+                        .padding(24).slab(p.surface, p.ink)
+                        VStack(alignment: .leading, spacing: 16) {
+                            lens(beside: true)
+                            rest
+                        }
                     }
-                }
-                Text(say("No camera, or nothing found? Enter the other device's address or link.")).foregroundStyle(p.muted)
-                HStack(spacing: 8) {
-                    TextField("192.168.1.20", text: $typed, prompt: p.hint("192.168.1.20")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule()).onSubmit(connect)
-                    Button(say("Connect"), action: connect).buttonStyle(PillStyle(fill: p.here, ink: p.onHere)).disabled(typed.isEmpty)
+                } else {
+                    if shows {
+                        Text(say("Open Wunoo on the other device, choose “Scan the code” and point it at this one. It joins all the devices you already have.")).foregroundStyle(p.muted)
+                        OwnCode()
+                        Button(say("Scan the code")) { scan() }.buttonStyle(PillStyle(fill: p.surface, ink: p.ink, wide: true))
+                        news
+                    } else { lens(beside: false) }
+                    rest
                 }
             }
-            .padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity)
+            .padding(20).frame(maxWidth: two ? 960 : 560).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    @ViewBuilder private func lens(beside: Bool) -> some View {
+        Text(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine)).foregroundStyle(p.muted)
+        ZStack {
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(p.here)
+            if scans { Scanner { scans = false; w.pair(with: $0) }.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) } else {
+                VStack(spacing: 12) {
+                    Button(say("Scan the code")) { scan() }.buttonStyle(PillStyle(fill: p.mark, ink: p.onMark))
+                    // Two phones need no computer for it: one shows a code, and the other one scans it.
+                    if !beside { Button(say("Show my code")) { shows = true }.buttonStyle(PillStyle(fill: p.surface, ink: p.ink)) }
+                }
+                .padding(16)
+            }
+        }
+        .frame(height: 240)
+        news
+    }
+
+    @ViewBuilder private var news: some View {
+        if w.pairing && w.code == nil {
+            HStack(spacing: 12) { ProgressView(); Text(say("Pairing…")).font(.strong) }
+        }
+        if let e = w.pairError { Text(e).foregroundStyle(p.danger) }
+    }
+
+    @ViewBuilder private var rest: some View {
+        if !w.nearby.isEmpty {
+            Text(say("On this network")).font(.heading).accessibilityAddTraits(.isHeader)
+            ForEach(w.nearby) { d in
+                Button { w.pair(d) } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: kindIcon(d.kind)).font(.system(size: 20, weight: .medium)).frame(width: 28)
+                        Text(d.name).font(.strong)
+                        Spacer()
+                        Text(say("Pair")).font(.strong)
+                    }
+                    .padding(18).slab(p.idle, p.onIdle)
+                }
+                .buttonStyle(Gives())
+            }
+        }
+        Text(say("No camera, or nothing found? Enter the other device's address or link.")).foregroundStyle(p.muted)
+        HStack(spacing: 8) {
+            TextField("192.168.1.20", text: $typed, prompt: p.hint("192.168.1.20")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule()).onSubmit(connect)
+            Button(say("Connect"), action: connect).buttonStyle(PillStyle(fill: p.here, ink: p.onHere)).disabled(typed.isEmpty)
+        }
     }
 
     private func connect() { if !typed.isEmpty { w.pair(with: typed) } }
 
     private func scan() {
+        shows = false
         AVCaptureDevice.requestAccess(for: .video) { ok in
             DispatchQueue.main.async {
                 if ok && AVCaptureDevice.default(for: .video) != nil { scans = true } else { w.pairError = say("Allow the camera for Wunoo in the settings of this {}, or enter the link.", mine) }
             }
         }
+    }
+}
+
+/// What another device scans to be paired with this one. It is good for ten minutes, and only while it is seen.
+private struct OwnCode: View {
+    @EnvironmentObject private var w: Wunoo
+    @Environment(\.scenePhase) private var phase
+    @State private var dots: UIImage?
+
+    var body: some View {
+        ZStack {
+            // Always dark on white, as many cameras read no other.
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.white)
+            if let dots { Image(uiImage: dots).interpolation(.none).resizable().scaledToFit().padding(28) }
+        }
+        .aspectRatio(1, contentMode: .fit).frame(maxWidth: 320).frame(maxWidth: .infinity)
+        .accessibilityElement().accessibilityLabel(say("The code for the other phone")).accessibilityAddTraits(.isImage)
+        .task(id: phase == .background) {
+            guard phase != .background else { return dots = nil }
+            while !Task.isCancelled {
+                dots = w.ownLink().flatMap(drawn)
+                // Right after the start there is none yet.
+                try? await Task.sleep(for: .seconds(dots == nil ? 0.3 : 9 * 60))
+            }
+        }
+        .onDisappear { w.closeLink() }
+    }
+
+    private func drawn(_ link: String) -> UIImage? {
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(link.utf8)
+        f.correctionLevel = "M"
+        guard let o = f.outputImage, let i = CIContext().createCGImage(o, from: o.extent) else { return nil }
+        return UIImage(cgImage: i)
     }
 }
 

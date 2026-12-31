@@ -45,6 +45,7 @@ one() {
         words=(-AppleLanguages '(en)')
         case $page in
             first) shot first SIMCTL_CHILD_WUNOO_PRETEND=first ;;
+            code) shot code SIMCTL_CHILD_WUNOO_PRETEND=code ;;
             chat) shot chat SIMCTL_CHILD_WUNOO_PAGE=messages SIMCTL_CHILD_WUNOO_CHAT=1 ;;
             dark-*)
                 within 60 xcrun simctl ui "$id" appearance dark || true
@@ -69,9 +70,9 @@ one() {
     within 90 xcrun simctl shutdown "$id" || true
     rm -f "$dir/seen.log"
 }
-one phone "iPhone 16 Pro" now cover-now dark-now first messages chat touchpad files settings fr-now strong-now strong-messages
+one phone "iPhone 16 Pro" now cover-now dark-now first code messages chat touchpad files settings fr-now strong-now strong-messages
 one small "iPhone SE (3rd generation)" now fr-files large-now large-files large-settings large-messages
-one tablet "iPad Air 11-inch (M2)" now chat dark-files settings
+one tablet "iPad Air 11-inch (M2)" now first chat dark-files settings
 # One that is missing is no reason to stop, but many are.
 n=$(ls "$dir" | grep -c '^\(phone\|small\|tablet\)-')
 [ "$n" -ge $((wanted * 3 / 4)) ] || { echo "only $n pictures of $wanted"; exit 1; }

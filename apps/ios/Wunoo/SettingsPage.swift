@@ -57,6 +57,8 @@ struct SettingsPage: View {
                 }
                 .listRowBackground(Color.clear)
             }
+            // On an iPad a switch would be far from what it is for.
+            .frame(maxWidth: 760).frame(maxWidth: .infinity)
             .scrollContentBackground(.hidden).background(p.ground).scrollDismissesKeyboard(.interactively)
             .toolbar(.hidden, for: .navigationBar)
         }
