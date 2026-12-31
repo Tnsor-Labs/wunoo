@@ -140,8 +140,10 @@ mod tests {
 
     #[test]
     fn a_port_that_somebody_has_for_ipv4_alone_is_not_ours() {
-        for at in [Ipv4Addr::UNSPECIFIED, Ipv4Addr::LOCALHOST] {
-            let other = UdpSocket::bind((at, 0)).unwrap();
+        // Windows lets somebody else have it for this computer alone, and that takes nothing that comes from others.
+        let of = [Ipv4Addr::UNSPECIFIED, Ipv4Addr::LOCALHOST];
+        for at in &of[..if cfg!(windows) { 1 } else { 2 }] {
+            let other = UdpSocket::bind((*at, 0)).unwrap();
             let port = other.local_addr().unwrap().port();
             let ours = bind(port).unwrap();
             assert_ne!(ours.local_addr().unwrap().port(), port, "{at}");

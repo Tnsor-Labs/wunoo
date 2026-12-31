@@ -647,7 +647,8 @@ impl Node {
         // Must not run on a runtime thread, where blocking is not allowed.
         let _ = std::thread::spawn(move || {
             rt.block_on(async { timeout(Duration::from_millis(500), e.wait_idle()).await.ok() });
-            rt.shutdown_background();
+            // Whoever starts again right away must not meet somebody who still writes to a file or moves it.
+            rt.shutdown_timeout(Duration::from_secs(2));
         })
         .join();
     }
@@ -1969,4 +1970,51 @@ fn display_name(raw: &str) -> String {
     let s: String = raw.chars().filter(|c| !c.is_control()).take(40).collect();
     let s = s.trim();
     if s.is_empty() { say!("Unnamed device") } else { s.into() }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use super::*;
+
+    struct Deaf;
+    impl EventSink for Deaf {
+        fn on_event(&self, _: Event) {}
+    }
+
+    #[test]
+    fn it_has_stopped_only_when_nothing_is_written_any_more() {
+        let t = tempfile::tempdir().unwrap();
+        let p = |s: &str| t.path().join(s).display().to_string();
+        let node = Node::start(
+            NodeConfig {
+                data_dir: p("data"),
+                download_dir: p("downloads"),
+                name: "one".into(),
+                kind: DeviceKind::Desktop,
+                os: "test".into(),
+                port: std::net::UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port(),
+                discovery: false,
+                on_battery: false,
+                camera: false,
+                microphone: false,
+                along: false,
+            },
+            Arc::new(Deaf),
+        )
+        .unwrap();
+        let (begun, written) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        let (b, w) = (begun.clone(), written.clone());
+        node.handle.spawn_blocking(move || {
+            b.store(true, Relaxed);
+            std::thread::sleep(Duration::from_millis(900));
+            w.store(true, Relaxed);
+        });
+        while !begun.load(Relaxed) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        node.shutdown();
+        assert!(written.load(Relaxed));
+    }
 }
