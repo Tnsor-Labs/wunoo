@@ -148,6 +148,8 @@ pub mod portal {
             None
         }
 
+        pub fn remember_added(&self) {}
+
         pub async fn go_straight(&self) -> Result<()> {
             Ok(())
         }
@@ -196,6 +198,8 @@ pub mod portal {
     pub fn adds() -> bool {
         false
     }
+
+    pub fn forget_added() {}
 
     pub async fn look() {}
 

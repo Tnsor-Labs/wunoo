@@ -122,11 +122,17 @@ pub async fn screen(apart: bool) -> Result<Allowed> {
 }
 
 /// A monitor more than there are, which the desktop makes. It is as large as whoever takes its pictures
-/// wants to have it.
+/// wants to have it. Call [`Allowed::remember_added`] only once the stream starts.
 pub async fn added(apart: bool) -> Result<Allowed> {
-    let a = ask_for(Some((NEW_MONITOR, apart)), Again::load().added).await?;
-    Again { added: a.again.clone().filter(|_| a.hands || !a.could), ..Again::load() }.save();
-    Ok(a)
+    ask_for(Some((NEW_MONITOR, apart)), Again::load().added).await
+}
+
+/// Drops a saved restore token for `added` after the desktop failed to back it with a stream.
+pub fn forget_added() {
+    let mut again = Again::load();
+    if again.added.take().is_some() {
+        again.save();
+    }
 }
 
 static ADDS: AtomicBool = AtomicBool::new(false);
@@ -136,6 +142,12 @@ static HANDS_PORTAL: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::
 /// Whether this desktop can add a monitor, as far as is known. See [`look`].
 pub fn adds() -> bool {
     ADDS.load(Relaxed)
+}
+
+fn adds_for(desktop: Option<&str>, sources: Option<u32>) -> bool {
+    // xdg-desktop-portal-hyprland sets bit 4 (VIRTUAL) for fixed-size region/workspace capture
+    // rather than client-sized virtual outputs.
+    sources.unwrap_or(0) & NEW_MONITOR != 0 && !is_desktop(desktop, "hyprland")
 }
 
 /// Whether `org.freedesktop.portal.RemoteDesktop` can inject pointer and keyboard events.
@@ -152,7 +164,8 @@ pub fn has_hands() -> Option<bool> {
 pub async fn look() {
     if is_needed() && let Ok(bus) = Connection::session().await {
         let sources = number(&bus, SCREEN, "AvailableSourceTypes").await;
-        ADDS.store(sources.unwrap_or(0) & NEW_MONITOR != 0, Relaxed);
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
+        ADDS.store(adds_for(desktop.as_deref(), sources), Relaxed);
         match number(&bus, HANDS, "AvailableDeviceTypes").await {
             Some(hands) => HANDS_PORTAL.store(if hands & (KEYBOARD | POINTER) != 0 { 2 } else { 1 }, Relaxed),
             // Only conclude RemoteDesktop is missing if the portal actually answered ScreenCast.
@@ -322,11 +335,16 @@ async fn ask_for(screen: Option<(u32, bool)>, again: Option<String>) -> Result<A
     me.hands = said.get("devices").and_then(|v| u32::try_from(&**v).ok()).unwrap_or(0) & POINTER != 0;
     if let Some(v) = said.get("streams") {
         let all: Vec<(u32, Said)> = v.try_clone()?.try_into()?;
-        me.monitor = all.into_iter().next().map(|(node, more)| {
+        if let Some((node, more)) = all.into_iter().next() {
             let size = more.get("size").and_then(|v| <(i32, i32)>::try_from(v.try_clone().ok()?).ok()).unwrap_or_default();
-            tracing::debug!(node, ?size, "a monitor is given away");
-            Monitor { node, size }
-        });
+            let kind = more.get("source_type").and_then(|v| u32::try_from(&**v).ok());
+            tracing::debug!(node, ?size, ?kind, "a monitor is given away");
+            if screen.is_some_and(|(want, _)| want == NEW_MONITOR) && kind.is_some_and(|k| k != NEW_MONITOR) {
+                forget_added();
+                bail!(say!("The desktop of this computer cannot add a monitor"));
+            }
+            me.monitor = Some(Monitor { node, size });
+        }
     }
     if screen.is_some() && me.monitor.is_none() {
         bail!("no monitor was chosen");
@@ -341,6 +359,11 @@ impl Allowed {
     /// back to compositor virtual-input protocols.
     pub fn only_seen(&self) -> Option<String> {
         (!self.hands && self.could).then(|| say!("It can be seen, but not used: that was not allowed on that computer"))
+    }
+
+    /// Saves the restore token after a requested virtual monitor stream actually starts.
+    pub fn remember_added(&self) {
+        Again { added: self.again.clone().filter(|_| self.hands || !self.could), ..Again::load() }.save();
     }
 
     /// The way to PipeWire on which only this monitor is to be seen.
@@ -647,7 +670,11 @@ pub async fn gnome() -> Option<u32> {
 }
 
 pub fn is_gnome() -> bool {
-    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case("gnome")))
+    is_desktop(std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref(), "gnome")
+}
+
+fn is_desktop(desktop: Option<&str>, name: &str) -> bool {
+    desktop.is_some_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case(name)))
 }
 
 impl Drop for Allowed {
@@ -659,6 +686,17 @@ impl Drop for Allowed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adds_for_rejects_hyprland_and_missing_virtual_bit() {
+        assert!(adds_for(Some("GNOME"), Some(7)));
+        assert!(adds_for(Some("KDE"), Some(4)));
+        assert!(adds_for(None, Some(4)));
+        assert!(!adds_for(Some("GNOME"), Some(1)));
+        assert!(!adds_for(Some("GNOME"), None));
+        assert!(!adds_for(Some("Hyprland"), Some(7)));
+        assert!(!adds_for(Some("hyprland:wlroots"), Some(7)));
+    }
 
     #[test]
     fn the_layout_in_use_is_the_one_used_last() {

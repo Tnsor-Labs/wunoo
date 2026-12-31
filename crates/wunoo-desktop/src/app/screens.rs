@@ -41,12 +41,27 @@ pub struct Given(Arc<Allowed>, Cast);
 impl Given {
     async fn ask(pointer: bool, added: Option<(u32, u32)>) -> Result<Self> {
         let a = Arc::new(if added.is_some() { portal::added(pointer).await? } else { portal::screen(pointer).await? });
-        let (pipe, node) = (a.pipe().await?, a.monitor.context("no monitor was chosen")?.node);
-        let cast = tokio::task::spawn_blocking(move || Cast::new(pipe, node, added)).await??;
-        if added.is_some() && let Err(e) = a.go_straight().await {
-            tracing::warn!("the new monitor can only be seen: {e:#}");
+        let cast = match Self::open(&a, added).await {
+            Ok(cast) => cast,
+            Err(e) => {
+                if added.is_some() {
+                    portal::forget_added();
+                }
+                return Err(e);
+            }
+        };
+        if added.is_some() {
+            a.remember_added();
+            if let Err(e) = a.go_straight().await {
+                tracing::warn!("the new monitor can only be seen: {e:#}");
+            }
         }
         Ok(Self(a, cast))
+    }
+
+    async fn open(a: &Allowed, added: Option<(u32, u32)>) -> Result<Cast> {
+        let (pipe, node) = (a.pipe().await?, a.monitor.context("no monitor was chosen")?.node);
+        tokio::task::spawn_blocking(move || Cast::new(pipe, node, added)).await?
     }
 }
 
