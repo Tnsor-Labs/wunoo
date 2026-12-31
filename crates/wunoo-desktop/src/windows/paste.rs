@@ -569,10 +569,14 @@ mod tests {
                 assert!(std::time::Instant::now() < end, "nothing to paste");
                 thread::sleep(AGAIN);
             };
-            // Another program may just be looking at it. Everybody asks again then.
+            // Another program may just be looking at it. Everybody asks again then. Once Windows also
+            // said that there are no files, right after it had said that there are.
             let get = |what: &FORMATETC| loop {
-                match o.GetData(what) {
-                    Err(e) if e.code() == CLIPBRD_E_CANT_OPEN && std::time::Instant::now() < end => thread::sleep(AGAIN),
+                match OleGetClipboard().and_then(|o| o.GetData(what)) {
+                    Err(e) if [CLIPBRD_E_CANT_OPEN, DV_E_FORMATETC].contains(&e.code()) && std::time::Instant::now() < end => {
+                        println!("asks again: {e:#}");
+                        thread::sleep(AGAIN);
+                    }
                     m => break m.unwrap(),
                 }
             };
