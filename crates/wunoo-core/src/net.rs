@@ -85,13 +85,24 @@ pub fn way_to(to: SocketAddr) -> Option<String> {
 
 /// Binds dual-stack, falling back to IPv4 and then to any free port.
 pub fn bind(port: u16) -> Result<UdpSocket> {
-    let v6 = |p| bind_one(SocketAddr::from((Ipv6Addr::UNSPECIFIED, p)));
+    let taken = |e: &std::io::Error| matches!(e.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied);
     let v4 = |p| bind_one(SocketAddr::from((Ipv4Addr::UNSPECIFIED, p)));
-    v6(port)
+    let both = |p| {
+        // A Mac also gives out one that another program has for IPv4 alone, and then all that comes
+        // that way goes there. So it has to be free for IPv4, too.
+        let p = match v4(p) {
+            Ok(s) => s.local_addr()?.port(),
+            Err(e) if taken(&e) => return Err(e),
+            Err(_) => p,
+        };
+        bind_one(SocketAddr::from((Ipv6Addr::UNSPECIFIED, p)))
+    };
+    both(port)
         // One that is in use is not tried for IPv4 alone: Windows would give it out again, and each
         // of both would get a part of what comes.
-        .or_else(|e| if matches!(e.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied) { Err(e) } else { v4(port) })
-        .or_else(|_| v6(0))
+        .or_else(|e| if taken(&e) { Err(e) } else { v4(port) })
+        // Somebody else may be quicker.
+        .or_else(|e| (0..8).find_map(|_| both(0).ok()).ok_or(e))
         .or_else(|_| v4(0))
         .context("no UDP port available")
 }
@@ -125,6 +136,24 @@ mod tests {
         assert_eq!(parse_addr("10.0.0.2:9").unwrap().port(), 9);
         assert!(parse_addr("fe80::1").is_some());
         assert!(parse_addr("nonsense").is_none());
+    }
+
+    #[test]
+    fn a_port_that_somebody_has_for_ipv4_alone_is_not_ours() {
+        for at in [Ipv4Addr::UNSPECIFIED, Ipv4Addr::LOCALHOST] {
+            let other = UdpSocket::bind((at, 0)).unwrap();
+            let port = other.local_addr().unwrap().port();
+            let ours = bind(port).unwrap();
+            assert_ne!(ours.local_addr().unwrap().port(), port, "{at}");
+        }
+        // One that is free is taken, and hears both.
+        let port = bind(0).unwrap().local_addr().unwrap().port();
+        let ours = bind(port).unwrap();
+        ours.set_nonblocking(false).unwrap();
+        ours.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let to = ours.local_addr().unwrap().port();
+        UdpSocket::bind("127.0.0.1:0").unwrap().send_to(b"x", ("127.0.0.1", to)).unwrap();
+        assert_eq!(ours.recv_from(&mut [0; 9]).unwrap().0, 1);
     }
 
     #[test]
