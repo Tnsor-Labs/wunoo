@@ -161,6 +161,9 @@ fn carried((w, _): (f32, f32)) -> ((f32, f32), (f32, f32)) {
 fn let_go(w: &MainWindow, at: (f32, f32), rx: &mut UnboundedReceiver<Input>) -> Result<()> {
     use slint::platform::{PointerEventButton::Left, WindowEvent::PointerReleased};
     let air = w.global::<Air>();
+    if !air.get_held() {
+        bail!("the cover was not taken");
+    }
     let over = air.get_over().then(|| air.get_over_on().to_string());
     while rx.try_recv().is_ok() {}
     w.window().dispatch_event(PointerReleased { position: slint::LogicalPosition::new(at.0, at.1), button: Left });
@@ -369,16 +372,15 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     _ => PointerReleased { position: at(0.5), button: Left },
                 });
             }
-            5 | 6 | 22 | 23 if scene.0 == "carried" => {
+            5 | 6 | 7 | 8 if scene.0 == "carried" => {
                 use slint::platform::{PointerEventButton::Left, WindowEvent::*};
                 let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
-                // The cover of this computer, and the card of the tablet. Where all of it can be scrolled, it has to be
-                // held for half a second first.
+                // The cover of this computer, and the card of the tablet. One pulls at once.
                 let (from, to) = carried(*size);
                 w.window().dispatch_event(match step {
                     5 => PointerMoved { position: at(from.0, from.1) },
                     6 => PointerPressed { position: at(from.0, from.1), button: Left },
-                    22 => PointerMoved { position: at(from.0 + 12., from.1) },
+                    7 => PointerMoved { position: at(from.0 + 12., from.1) },
                     _ => PointerMoved { position: at(to.0, to.1) },
                 });
             }
@@ -387,14 +389,14 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     press(&w, if step == 5 { dots } else { last });
                 }
             }
-            5 | 6 | 22 | 23 if scene.0 == "placed" => {
+            5 | 6 | 7 | 8 if scene.0 == "placed" => {
                 use slint::platform::{PointerEventButton::Left, WindowEvent::*};
                 if let Some((from, to)) = placed(*size) {
                     let at = |(x, y): (f32, f32)| slint::LogicalPosition::new(x, y);
                     w.window().dispatch_event(match step {
                         5 => PointerMoved { position: at(from) },
                         6 => PointerPressed { position: at(from), button: Left },
-                        22 => PointerMoved { position: at((from.0 - 9., from.1 + 9.)) },
+                        7 => PointerMoved { position: at((from.0 - 9., from.1 + 9.)) },
                         _ => PointerMoved { position: at(to) },
                     });
                 }

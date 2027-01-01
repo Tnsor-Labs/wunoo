@@ -1688,6 +1688,8 @@ component NowPage inherits Rectangle {
 
     // One below the other, and all of it moves.
     if Room.narrow: flick := Flickable {
+        // Whoever pulls at a cover with the mouse takes that, and not the page.
+        interactive: !Air.near;
         content-height: max(self.height, all.preferred-height);
         Follow { pane: flick.absolute-position; wide: flick.width; tall: flick.height; content: flick.content-height; moves <=> flick.content-y; }
         all := VerticalLayout {
