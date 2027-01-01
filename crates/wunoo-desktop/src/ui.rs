@@ -1585,6 +1585,7 @@ impl Screen {
             abilities: self.abilities(d),
             side: d.side.map_or("", Side::name).into(),
             monitor: d.monitor,
+            free: 0,
         }
     }
 
@@ -1607,7 +1608,17 @@ impl Screen {
 
     fn apply_devices(&mut self, api: &Api, theme: &Theme) {
         let list = self.view.devices.clone();
-        let rows: Vec<Device> = list.iter().map(|d| self.device(d)).collect();
+        let mut rows: Vec<Device> = list.iter().map(|d| self.device(d)).collect();
+        // Those that lie at no side of the screen stand in a row.
+        for (i, d) in rows.iter_mut().filter(|d| d.side.is_empty()).enumerate() {
+            d.free = i as i32;
+        }
+        api.set_beside(rows.iter().find(|d| !d.side.is_empty()).map(|d| d.name.clone()).unwrap_or_default());
+        let taken = ["left", "right", "above", "below"].map(|s| rows.iter().any(|d| d.side == s));
+        if !api.get_taken().iter().eq(taken) {
+            api.set_taken(ModelRc::new(VecModel::from(taken.to_vec())));
+        }
+        api.set_free(rows.iter().filter(|d| d.side.is_empty()).count() as i32);
         // It stays as it was while what has ended leaves.
         if let Some(m) = list.first().and_then(|d| d.media.as_ref()) {
             api.set_device_clock(self.clock(m));

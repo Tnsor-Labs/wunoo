@@ -44,6 +44,12 @@ msgstr "¿{} ahora?"
 msgid "Ring"
 msgstr "Hacer sonar"
 
+msgid "From all your devices?"
+msgstr "¿De todos tus dispositivos?"
+
+msgid "Remove"
+msgstr "Quitar"
+
 msgid "Volume of {}"
 msgstr "Volumen de {}"
 
@@ -680,57 +686,6 @@ msgstr "Conectar"
 msgid "Copy this computer's link"
 msgstr "Copiar el enlace de este ordenador"
 
-msgid "Allow the mouse"
-msgstr "Permitir el ratón"
-
-msgid "Mouse to the left"
-msgstr "Ratón a la izquierda"
-
-msgid "Mouse to the right"
-msgstr "Ratón a la derecha"
-
-msgid "Mouse upwards"
-msgstr "Ratón hacia arriba"
-
-msgid "Mouse downwards"
-msgstr "Ratón hacia abajo"
-
-msgid "Ring {}"
-msgstr "Hacer sonar {}"
-
-msgid "From all your devices?"
-msgstr "¿De todos tus dispositivos?"
-
-msgid "Remove"
-msgstr "Quitar"
-
-msgid "Connected"
-msgstr "Conectado"
-
-msgid "Pair another device"
-msgstr "Emparejar otro dispositivo"
-
-msgid "Where does {} lie?"
-msgstr "¿Dónde está {}?"
-
-msgid "Push the pointer over that edge of the screen, and this mouse and keyboard work on {}. Pull it back or press the Windows key, and they work here again."
-msgstr "Empuja el puntero más allá de ese borde de la pantalla, y este ratón y teclado funcionan en {}. Tira de él hacia atrás o pulsa la tecla Windows, y vuelven a funcionar aquí."
-
-msgid "This screen"
-msgstr "Esta pantalla"
-
-msgid "To the left"
-msgstr "A la izquierda"
-
-msgid "To the right"
-msgstr "A la derecha"
-
-msgid "Above"
-msgstr "Encima"
-
-msgid "Below"
-msgstr "Debajo"
-
 msgid "This desktop does not let its mouse go anywhere else. The mouse of {} can still come here."
 msgstr "Este escritorio no deja que su ratón vaya a otro sitio. El ratón de {} puede venir aquí de todos modos."
 
@@ -745,6 +700,42 @@ msgstr "Tu escritorio pregunta ahora si el ratón puede salir de esta pantalla."
 
 msgid "Allow"
 msgstr "Permitir"
+
+msgid "Drag a device to where it really lies, and your mouse and keyboard work there too."
+msgstr "Arrastra un dispositivo al lugar donde está de verdad, y tu ratón y tu teclado funcionarán también en él."
+
+msgid "Push the pointer over an edge with a device, and your mouse and keyboard work there."
+msgstr "Empuja el puntero más allá de un borde con un dispositivo, y tu ratón y tu teclado funcionarán en él."
+
+msgid "This screen"
+msgstr "Esta pantalla"
+
+msgid "Where does {} lie?"
+msgstr "¿Dónde está {}?"
+
+msgid "Connected"
+msgstr "Conectado"
+
+msgid "Ring {}"
+msgstr "Hacer sonar {}"
+
+msgid "Pair another device"
+msgstr "Emparejar otro dispositivo"
+
+msgid "Push the pointer over that edge of the screen, and this mouse and keyboard work on {}. Pull it back or press the Windows key, and they work here again."
+msgstr "Empuja el puntero más allá de ese borde de la pantalla, y este ratón y teclado funcionan en {}. Tira de él hacia atrás o pulsa la tecla Windows, y vuelven a funcionar aquí."
+
+msgid "To the left"
+msgstr "A la izquierda"
+
+msgid "To the right"
+msgstr "A la derecha"
+
+msgid "Above"
+msgstr "Encima"
+
+msgid "Below"
+msgstr "Debajo"
 
 msgid "Not beside this screen"
 msgstr "No está al lado de esta pantalla"

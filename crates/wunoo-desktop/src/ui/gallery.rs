@@ -71,6 +71,14 @@ const SCENES: &[(&str, Page, bool, Fill)] = &[
         });
     }),
     ("devices", Page::Devices, false, |_| ()),
+    ("desk", Page::Devices, false, |v| {
+        v.devices[0].side = Some(Side::Left);
+        v.devices[2].side = Some(Side::Above);
+    }),
+    // Somebody is about to part with the laptop.
+    ("parted", Page::Devices, false, |_| ()),
+    // Somebody takes the tablet from there to the right of the screen.
+    ("placed", Page::Devices, false, |v| v.devices[2].side = Some(Side::Left)),
     ("settings", Page::Settings, false, |_| ()),
     // The bar beside it was pressed below its rod, and the rod then pulled up a little.
     ("pulled", Page::Settings, false, |_| ()),
@@ -141,11 +149,11 @@ fn call() -> Call {
     }
 }
 
-/// A day with three devices.
-/// Where the cover of this computer is in a window of that size, and the card of the tablet.
+/// Where the cover of this computer is in a window of that size, and the card of the tablet. GitHub's Mac has a low
+/// screen, so there everything is a little higher.
 fn carried((w, _): (f32, f32)) -> ((f32, f32), (f32, f32)) {
     let left = if w < 680. { 12. } else if w < 960. { 110. } else { 232. };
-    let to = if w < 680. { (w * 0.6, 470.) } else if w < 960. { (w * 0.8, 320.) } else if w < 1440. { (w * 0.8, 380.) } else { (w * 0.6, 200.) };
+    let to = if w < 680. { (w * 0.6, 470.) } else if w < 960. { (w * 0.8, 320.) } else if w < 1440. { (w * 0.8, 350.) } else { (w * 0.6, 200.) };
     ((left + 60., 190.), to)
 }
 
@@ -168,6 +176,64 @@ fn let_go(w: &MainWindow, at: (f32, f32), rx: &mut UnboundedReceiver<Input>) -> 
     Ok(())
 }
 
+/// Where the tablet stands beside the desk in a window of that size, and the place at the right of the screen.
+/// In a narrow one the desk is further down.
+fn placed((w, _): (f32, f32)) -> Option<((f32, f32), (f32, f32))> {
+    Some(match w as u32 {
+        ..680 => return None,
+        680..800 => ((292., 372.), (528., 162.)),
+        800..960 => ((704., 156.), (449., 162.)),
+        _ => ((826., 122.), (571., 162.)),
+    })
+}
+
+/// Lets go of the tablet there, and the app has to be told that it lies at the right.
+fn put_down(w: &MainWindow, at: (f32, f32), rx: &mut UnboundedReceiver<Input>) -> Result<()> {
+    use slint::platform::{PointerEventButton::Left, WindowEvent::PointerReleased};
+    while rx.try_recv().is_ok() {}
+    w.window().dispatch_event(PointerReleased { position: slint::LogicalPosition::new(at.0, at.1), button: Left });
+    let told = std::iter::from_fn(|| rx.try_recv().ok()).find_map(|i| match i {
+        Input::Ui(Action::PutBeside { id, side }) => Some((id, side)),
+        _ => None,
+    });
+    if told != Some(("t".into(), Some(Side::Right))) {
+        bail!("the tablet was put at the right, and the app was told {told:?}");
+    }
+    Ok(())
+}
+
+/// The dots of the laptop in the list of all devices, and the last row of what they open. Only where all of it is in
+/// sight.
+fn parted(w: &MainWindow) -> Option<((f32, f32), (f32, f32))> {
+    let size = w.window().size().to_logical(w.window().scale_factor());
+    let right = (size.width - 20.).min(232. + 880.);
+    (size.width >= 1080. && size.height >= 740.).then_some(((right - 36., 524.), (right - 110., 666.)))
+}
+
+/// Presses there and lets go.
+fn press(w: &MainWindow, at: (f32, f32)) {
+    use slint::platform::{PointerEventButton::Left, WindowEvent::*};
+    let position = slint::LogicalPosition::new(at.0, at.1);
+    w.window().dispatch_event(PointerMoved { position });
+    w.window().dispatch_event(PointerPressed { position, button: Left });
+    w.window().dispatch_event(PointerReleased { position, button: Left });
+}
+
+/// The first press has only asked. The second one parts with that device, and with no other.
+fn part(w: &MainWindow, at: (f32, f32), rx: &mut UnboundedReceiver<Input>) -> Result<()> {
+    let mut told = || std::iter::from_fn(|| rx.try_recv().ok()).filter_map(|i| match i {
+        Input::Ui(Action::Unpair { id }) => Some(id),
+        _ => None,
+    }).collect::<Vec<_>>();
+    let early = told();
+    press(w, at);
+    let late = told();
+    if !early.is_empty() || late != ["w"] {
+        bail!("after one press it parted with {early:?}, after the second with {late:?}");
+    }
+    Ok(())
+}
+
 /// How often Tab is pressed in a scene before its picture is taken.
 fn keys(scene: &str) -> u32 {
     if scene.starts_with("keys-") { 24 } else { 0 }
@@ -175,9 +241,10 @@ fn keys(scene: &str) -> u32 {
 
 /// How many steps later than others.
 fn later(scene: &str) -> u32 {
-    if scene == "carried" { 16 } else { keys(scene) }
+    if matches!(scene, "carried" | "placed" | "parted") { 16 } else { keys(scene) }
 }
 
+/// A day with three devices.
 fn day() -> View {
     let mut phone = device("p", "Ana's phone", "phone");
     phone.battery = Some(82);
@@ -315,6 +382,23 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     _ => PointerMoved { position: at(to.0, to.1) },
                 });
             }
+            5 | 12 if scene.0 == "parted" => {
+                if let Some((dots, last)) = parted(&w) {
+                    press(&w, if step == 5 { dots } else { last });
+                }
+            }
+            5 | 6 | 22 | 23 if scene.0 == "placed" => {
+                use slint::platform::{PointerEventButton::Left, WindowEvent::*};
+                if let Some((from, to)) = placed(*size) {
+                    let at = |(x, y): (f32, f32)| slint::LogicalPosition::new(x, y);
+                    w.window().dispatch_event(match step {
+                        5 => PointerMoved { position: at(from) },
+                        6 => PointerPressed { position: at(from), button: Left },
+                        22 => PointerMoved { position: at((from.0 - 9., from.1 + 9.)) },
+                        _ => PointerMoved { position: at(to) },
+                    });
+                }
+            }
             // One at a time, as a list only has what is in sight.
             _ if step > 8 && step <= 8 + keys(scene.0) => {
                 let text = slint::SharedString::from(slint::platform::Key::Tab);
@@ -331,9 +415,13 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     *failed.borrow_mut() = Some(e.context(name.clone()));
                     let _ = slint::quit_event_loop();
                 }
-                if scene.0 == "carried"
-                    && let Err(e) = let_go(&w, carried(*size).1, &mut rx)
-                {
+                let done = match (scene.0, placed(*size)) {
+                    ("carried", _) => let_go(&w, carried(*size).1, &mut rx),
+                    ("placed", Some((_, to))) => put_down(&w, to, &mut rx),
+                    ("parted", _) => parted(&w).map_or(Ok(()), |(_, last)| part(&w, last, &mut rx)),
+                    _ => Ok(()),
+                };
+                if let Err(e) = done {
                     *failed.borrow_mut() = Some(e.context(name.clone()));
                     let _ = slint::quit_event_loop();
                 }
