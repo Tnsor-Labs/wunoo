@@ -530,14 +530,7 @@ impl IStream_Impl for Reading_Impl {
 mod tests {
     use std::fs;
 
-    use windows::Win32::{
-        Foundation::CLIPBRD_E_CANT_OPEN,
-        System::{
-            DataExchange::{CountClipboardFormats, GetClipboardOwner, GetClipboardSequenceNumber},
-            Ole::{OleGetClipboard, ReleaseStgMedium},
-        },
-        UI::WindowsAndMessaging::GetClassNameW,
-    };
+    use windows::Win32::{Foundation::CLIPBRD_E_CANT_OPEN, System::Ole::{OleGetClipboard, ReleaseStgMedium}};
 
     use super::*;
     use crate::pair::two;
@@ -567,28 +560,21 @@ mod tests {
             let f = Formats::new();
             let ask = |format, how: i32, i| FORMATETC { cfFormat: format, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: i, tymed: how as u32 };
             let end = std::time::Instant::now() + Duration::from_secs(10);
-            let o = loop {
+            loop {
                 if let Ok(o) = OleGetClipboard()
                     && o.QueryGetData(&ask(f.names, TYMED_HGLOBAL.0, -1)) == S_OK
                 {
-                    break o;
+                    break;
                 }
                 assert!(std::time::Instant::now() < end, "nothing to paste");
                 thread::sleep(AGAIN);
-            };
-            // Another program may just be looking at it. Everybody asks again then. Twice Windows also
-            // said that there are no files, right after it had said that there are. Nobody knows why, so
-            // it is told whose the clipboard is by then, and whether that is still the same one.
-            let number = GetClipboardSequenceNumber();
+            }
+            assert!(super::super::clipboard::are_from_here(), "Wunoo would look at its own files");
+            // Another program may just be looking at it. Everybody asks again then, and lets go of what Windows
+            // gave before: as long as somebody has that, it stays as it was, without what is in the files.
             let get = |what: &FORMATETC| loop {
                 match OleGetClipboard().and_then(|o| o.GetData(what)) {
-                    Err(e) if [CLIPBRD_E_CANT_OPEN, DV_E_FORMATETC].contains(&e.code()) && std::time::Instant::now() < end => {
-                        let mut class = [0; 64];
-                        let n = GetClipboardOwner().map_or(0, |w| GetClassNameW(w, &mut class)) as usize;
-                        let (now, owner) = (GetClipboardSequenceNumber(), String::from_utf16_lossy(&class[..n]));
-                        println!("asks again for {} of {}: {:x}, it was number {number} and is {now}, of {owner:?} with {} formats", what.lindex, what.cfFormat, e.code().0, CountClipboardFormats());
-                        thread::sleep(AGAIN);
-                    }
+                    Err(e) if e.code() == CLIPBRD_E_CANT_OPEN && std::time::Instant::now() < end => thread::sleep(AGAIN),
                     m => break m.unwrap(),
                 }
             };
@@ -630,7 +616,8 @@ mod tests {
             s.Read(room.as_mut_ptr().cast(), 10, None).ok().unwrap();
             assert_eq!(room[0], big[3_000_000]);
             ReleaseStgMedium(&mut m);
-            assert!(o.GetData(&ask(f.contents, TYMED_ISTREAM.0, at("work") as i32)).is_err());
+            let folder = ask(f.contents, TYMED_ISTREAM.0, at("work") as i32);
+            assert!(OleGetClipboard().and_then(|o| o.GetData(&folder)).is_err());
         }
         // What nobody knows any more is not pasted as something empty.
         assert!(pasted.promise(there("other".into())).all().is_err());

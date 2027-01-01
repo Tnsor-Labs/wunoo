@@ -14,15 +14,16 @@ use windows::{
     Win32::{
         Foundation::HGLOBAL,
         System::{
-            DataExchange::{AddClipboardFormatListener, CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW},
+            DataExchange::{AddClipboardFormatListener, CloseClipboard, GetClipboardData, GetClipboardOwner, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW},
             Memory::{GlobalLock, GlobalSize, GlobalUnlock},
         },
-        UI::WindowsAndMessaging::WM_CLIPBOARDUPDATE,
+        UI::WindowsAndMessaging::{GetClassNameW, GetWindowThreadProcessId, WM_CLIPBOARDUPDATE},
     },
     core::w,
 };
 
 use super::{
+    drag::DRAGS,
     paste::{Board, Files},
     post,
 };
@@ -124,6 +125,9 @@ impl Clipboard {
                 // Programs put several things there, one after the other.
                 thread::sleep(AGAIN);
                 while new.try_recv().is_ok() {}
+                if are_from_here() {
+                    continue;
+                }
                 let Some(mut input) = look(&mut reader, &ours) else { continue };
                 // Something secret may have taken its place just before it was read.
                 if is_secret() {
@@ -193,6 +197,21 @@ fn look(c: &mut arboard::Clipboard, ours: &Mutex<Ours>) -> Option<Input> {
     let m = Some(mark(&i.bytes));
     let was = std::mem::replace(&mut *ours.lock(), Ours { text: None, picture: m });
     (was.picture != m).then(|| Input::CopiedPicture((i.width as u32, i.height as u32), i.bytes.into_owned()))
+}
+
+/// That what is there are files of another device, which Wunoo has just put there itself.
+///
+/// They are not looked at. Programs ask for them right then, too. If somebody else has the clipboard open at that
+/// moment, a program that keeps what Windows gave it first gets the names later, but never what is in the files.
+pub(super) fn are_from_here() -> bool {
+    // SAFETY: only asks, and writes there.
+    unsafe {
+        let Ok(w) = GetClipboardOwner() else { return false };
+        let (mut whose, mut class) = (0, [0; 32]);
+        GetWindowThreadProcessId(w, Some(&mut whose));
+        let n = GetClassNameW(w, &mut class) as usize;
+        whose == std::process::id() && String::from_utf16_lossy(&class[..n]) == DRAGS
+    }
 }
 
 /// Password managers mark their entries with one of these.

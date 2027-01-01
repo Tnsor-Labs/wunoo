@@ -76,8 +76,8 @@ const SAYS: Duration = Duration::from_millis(500);
 const TIMES: u32 = 4;
 /// After the button is up, so long the program has to say that it was let go here.
 const LETS_GO: Duration = Duration::from_millis(600);
-/// The window that has the mouse in all programs while they drag something.
-const DRAGS: &str = "CLIPBRDWNDCLASS";
+/// The window that has the mouse in all programs while they drag something. What they copy as objects is its, too.
+pub(super) const DRAGS: &str = "CLIPBRDWNDCLASS";
 
 pub enum News {
     /// Somebody drags something that another device could take, and the pointer is there. The monitors
