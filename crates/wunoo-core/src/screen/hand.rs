@@ -15,8 +15,8 @@ use crate::{Node, proto::{MouseButton, Msg}};
 const EVERY: Duration = Duration::from_millis(16);
 /// The same while it pulls or draws something, or is on its own there, without any pictures.
 const EVERY_IF_HELD: Duration = Duration::from_millis(8);
-/// The last place is said twice, as it may have got lost.
-const AGAIN: Duration = Duration::from_millis(60);
+/// The last place is said again, after so long each, as it may have got lost. Weak Wi-Fi loses all of some moments.
+const AGAIN: [Duration; 4] = [Duration::from_millis(16), Duration::from_millis(34), Duration::from_millis(60), Duration::from_millis(125)];
 /// How fast it is counts over so long, and only if it has not rested since.
 const LATELY: Duration = Duration::from_millis(60);
 const RESTS: Duration = Duration::from_millis(40);
@@ -269,12 +269,17 @@ impl Inner {
             return;
         }
         self.place(now);
-        let (me, n) = (self.clone(), now.n);
+        let (me, mut n) = (self.clone(), now.n);
         self.runtime.spawn(async move {
-            tokio::time::sleep(AGAIN).await;
-            let mut now = me.now.lock();
-            if now.n == n {
+            for rest in AGAIN {
+                tokio::time::sleep(rest).await;
+                let mut now = me.now.lock();
+                // Something newer was said, or is about to be.
+                if now.n != n || now.due {
+                    return;
+                }
                 me.place(&mut now);
+                n = now.n;
             }
         });
     }
@@ -374,8 +379,10 @@ mod tests {
         // The first one does not wait.
         assert_eq!(after(0, &said).await, [at(1, 0.1)]);
         (2..50).for_each(|i| h.go(i as f32 / 100.0, 0.5));
-        // Then only the last one counts, and it is said twice.
-        assert_eq!(after(150, &said).await, [at(2, 0.49), at(3, 0.49)]);
+        // Then only the last one counts, and it is said a few times.
+        let mut all = until(&said, |all| all.len() > AGAIN.len()).await;
+        all.extend(after(200, &said).await);
+        assert_eq!(all, (2..=6).map(|n| at(n, 0.49)).collect::<Vec<_>>());
     }
 
     #[tokio::test]
@@ -480,7 +487,8 @@ mod tests {
         assert_eq!(after(30, &said).await, [Msg::ScreenKey { id: "s".into(), key: BACK, with: 0 }]);
         h.touch(0.1, 0.5, MouseButton::Left, true);
         h.go(0.2, 0.5);
-        assert_eq!(after(30, &said).await.len(), 2);
+        let all = until(&said, |all| all.len() > 1).await;
+        assert!(matches!(all[..2], [Msg::ScreenTouch { down: true, .. }, Msg::ScreenMove { .. }]), "{all:?}");
     }
 
     #[tokio::test]
@@ -492,15 +500,15 @@ mod tests {
         assert_eq!(after(20, &said).await.len(), 1);
         h.both(0.4, 0.5, 0.6, 0.5);
         assert_eq!(after(0, &said).await, [two(2, 0.6, true)]);
-        // Only the last place counts, and it is said twice, as it may have got lost.
+        // Only the last place counts, and it is said a few times, as it may have got lost.
         (61..=80).for_each(|i| h.both(0.4, 0.5, i as f32 / 100.0, 0.5));
         // A busy computer may have said one or two others on the way.
         let last = |m: &Msg| matches!(m, Msg::ScreenFingers { x2, .. } if *x2 == 0.8);
-        let mut all = until(&said, |all| all.iter().filter(|m| last(m)).count() >= 2).await;
-        // And not a third time.
-        all.extend(after(100, &said).await);
+        let mut all = until(&said, |all| all.iter().filter(|m| last(m)).count() > AGAIN.len()).await;
+        // And then no more.
+        all.extend(after(200, &said).await);
         let n = all.len() as u32 + 2;
-        assert!((4..8).contains(&n) && all.ends_with(&[two(n - 1, 0.8, true), two(n, 0.8, true)]), "{all:?}");
+        assert!((7..11).contains(&n) && all.ends_with(&(n - 4..=n).map(|n| two(n, 0.8, true)).collect::<Vec<_>>()), "{all:?}");
         h.both_up();
         h.let_go();
         assert_eq!(after(100, &said).await, [two(n + 1, 0.8, false)]);

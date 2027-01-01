@@ -15,8 +15,13 @@ const EVERY: Duration = Duration::from_millis(8);
 /// Where that would take a good part of what the link carries.
 const EVERY_IF_THIN: Duration = Duration::from_millis(33);
 const THIN: u32 = 1_000_000;
-/// Said again after it stopped, as it may have got lost.
-const AGAIN: [Duration; 3] = [Duration::from_millis(60), Duration::from_millis(250), Duration::from_secs(1)];
+/// Said again after it stopped or left, as it may have got lost: after so long each, and then always after the last.
+/// Weak Wi-Fi loses all of some moments, not one here and there. Whoever waits long there sees a pointer that is
+/// somewhere else already, so the first ones come quickly. They are small.
+const AGAIN: [Duration; 7] = [
+    Duration::from_millis(16), Duration::from_millis(16), Duration::from_millis(33), Duration::from_millis(60),
+    Duration::from_millis(125), Duration::from_millis(250), Duration::from_secs(1),
+];
 /// Some programs move it without any device saying so.
 const LOOK_ANYWAY: Duration = Duration::from_millis(100);
 
@@ -114,6 +119,16 @@ mod tests {
         let p = image::load_from_memory(&png(&s).unwrap()).unwrap().to_rgba8();
         assert_eq!(p.dimensions(), (2, 2));
         assert_eq!(p.as_raw()[..], [255, 0, 0, 128, 0, 0, 0, 0, 0x12, 0x34, 0x56, 255, 255, 255, 255, 255]);
+    }
+
+    /// However long nothing arrives, it is known there before as much time has passed once more.
+    #[test]
+    fn one_that_left_does_not_stay_for_long() {
+        let said: Vec<Duration> = AGAIN.iter().scan(Duration::ZERO, |at, d| { *at += *d; Some(*at) }).collect();
+        for lost in (1..=500).map(Duration::from_millis) {
+            let known = *said.iter().find(|t| **t >= lost).expect("said again after it");
+            assert!(known <= lost * 2 + Duration::from_millis(16), "{lost:?}: {known:?}");
+        }
     }
 
     #[test]
