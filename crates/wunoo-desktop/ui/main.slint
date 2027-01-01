@@ -586,7 +586,8 @@ component Loudness inherits Rectangle {
     accessible-value-step: 5;
     accessible-action-increment => { Api.set-volume(d.id, min(100, d.volume + 5)); }
     accessible-action-decrement => { Api.set-volume(d.id, max(0, d.volume - 5)); }
-    Rectangle { x: 0; width: parent.width * root.now; background: root.ink.with-alpha(0.24); }
+    // Without a graphics chip nothing is cut round, only straight. So all of it is round, and as much is seen of it as it is loud.
+    Rectangle { x: 0; width: parent.width * root.now; clip: true; Rectangle { x: 0; width: root.width; border-radius: 20px; background: root.ink.with-alpha(0.24); } }
     Icon { x: 12px; source: @image-url("icons/volume.svg"); tint: root.ink; width: 20px; height: 20px; }
     if root.held >= 0 && root.width > 100px: Txt { x: parent.width - self.width - 14px; width: self.preferred-width; text: round(root.now * 100) + "%"; color: root.ink; font-size: Theme.small; font-weight: 600; }
     keys := FocusScope {
@@ -710,6 +711,8 @@ component Tile inherits Card {
     // What the button does that one points at.
     property <string> hint;
     property <string> word: root.waits ? @tr("Opening it there") : hint;
+    // What else can be done is in the menu then, so that the whole name can be read.
+    property <bool> folds: Room.cuts(called.preferred-width, 222px);
     border-radius: 24px;
     // Colour means it is there. Out of reach, it has none.
     background: Theme.flat ? fill.mix(low, 0.5) : @linear-gradient(180deg, fill 0%, low 100%);
@@ -727,14 +730,14 @@ component Tile inherits Card {
             VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 1;
-                Txt { text: d.name; color: root.ink; font-size: 17px; font-weight: 700; }
+                called := Txt { text: d.name; color: root.ink; font-size: 17px; font-weight: 700; }
                 if d.status != "" || d.bars >= 0 || d.bluetooth: Doing { status: d.status; bars: d.bars; network: d.network; bluetooth: d.bluetooth; word: root.word; ink: root.ink; }
             }
             // Below, the name would have to make room for it first.
             if d.status == "" && d.bars < 0 && !d.bluetooth && root.word != "": Txt { text: root.word; color: root.ink; font-size: Theme.small; font-weight: 500; horizontal-stretch: 0; }
-            if d.online && !Room.tight: RoundBtn { icon: @image-url("icons/see.svg"); label: @tr("See the screen of {}", d.name); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("See its screen") : ""; } clicked => { Api.see-screen(d.id); } }
-            if !(Room.tight && d.online): RoundBtn { icon: @image-url("icons/up.svg"); label: @tr("Send files to {}", d.name); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("Send files") : ""; } clicked => { Api.pick-files(d.id); } }
-            if d.online: MoreBtn { d: d; all: Room.tight; ink: root.ink; changed meant => { root.hint = self.meant ? @tr("More") : ""; } }
+            if d.online && !root.folds: RoundBtn { icon: @image-url("icons/see.svg"); label: @tr("See the screen of {}", d.name); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("See its screen") : ""; } clicked => { Api.see-screen(d.id); } }
+            if !(root.folds && d.online): RoundBtn { icon: @image-url("icons/up.svg"); label: @tr("Send files to {}", d.name); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("Send files") : ""; } clicked => { Api.pick-files(d.id); } }
+            if d.online: MoreBtn { d: d; all: root.folds; ink: root.ink; changed meant => { root.hint = self.meant ? @tr("More") : ""; } }
         }
         // It makes itself room as it comes, and gives it back as it goes.
         if root.has > 0: body := Rectangle {
@@ -1005,9 +1008,11 @@ component AskSheet inherits Rectangle {
 component Credits inherits VerticalLayout {
     in property <Media> media;
     in property <color> ink;
+    // There is room for two lines of the title, not for three.
+    in property <bool> low;
     alignment: center;
     spacing: 4px;
-    Txt { text: media.title; color: ink; font-size: Theme.title; font-weight: 700; wrap: word-wrap; vertical-alignment: top; height: min(78px, self.preferred-height); }
+    Txt { text: media.title; color: ink; font-size: Theme.title; font-weight: 700; wrap: word-wrap; vertical-alignment: top; height: min(root.low ? 52px : 78px, self.preferred-height); }
     if media.artist != "": Txt { text: media.artist; color: ink; opacity: 0.85; }
     Txt { text: media.app; color: ink; opacity: 0.85; font-size: Theme.small; }
 }
@@ -1078,6 +1083,8 @@ component Slab inherits Card {
     // What the button does that one points at.
     property <string> hint;
     property <string> word: root.waits ? (remote ? @tr("Opening it there") : @tr("Opening it here")) : hint;
+    // As in the smaller card.
+    property <bool> folds: Room.cuts(called.preferred-width, 246px);
 
     VerticalLayout {
         padding: 26px;
@@ -1090,14 +1097,14 @@ component Slab inherits Card {
             VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 1;
-                Txt { text: root.device; color: root.ink; font-size: Theme.title; font-weight: 700; }
+                called := Txt { text: root.device; color: root.ink; font-size: Theme.title; font-weight: 700; }
                 if root.status != "" || root.bars >= 0 || root.bluetooth: Doing { status: root.status; bars: root.bars; network: root.network; bluetooth: root.bluetooth; word: root.word; ink: root.ink; }
             }
             // Below, the name would have to make room for it first.
             if root.status == "" && root.bars < 0 && !root.bluetooth && root.word != "": Txt { text: root.word; color: root.ink; font-weight: 500; horizontal-stretch: 0; }
-            if root.remote && root.online && !Room.tight && root.has > 0: RoundBtn { icon: @image-url("icons/see.svg"); label: @tr("See the screen of {}", root.device); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("See its screen") : ""; } clicked => { Api.see-screen(root.id); } }
-            if root.remote && !(Room.tight && root.online) && !(root.online && root.has == 0): RoundBtn { icon: @image-url("icons/up.svg"); label: @tr("Send files to {}", root.device); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("Send files") : ""; } clicked => { Api.pick-files(root.id); } }
-            if root.remote && root.online: MoreBtn { d: Api.device; all: Room.tight && root.has > 0; ink: root.ink; changed meant => { root.hint = self.meant ? @tr("More") : ""; } }
+            if root.remote && root.online && !root.folds && root.has > 0: RoundBtn { icon: @image-url("icons/see.svg"); label: @tr("See the screen of {}", root.device); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("See its screen") : ""; } clicked => { Api.see-screen(root.id); } }
+            if root.remote && !(root.folds && root.online) && !(root.online && root.has == 0): RoundBtn { icon: @image-url("icons/up.svg"); label: @tr("Send files to {}", root.device); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("Send files") : ""; } clicked => { Api.pick-files(root.id); } }
+            if root.remote && root.online: MoreBtn { d: Api.device; all: root.folds && root.has > 0; ink: root.ink; changed meant => { root.hint = self.meant ? @tr("More") : ""; } }
             if !root.remote && (Api.online > 0 || Api.screen-shown) && (root.has > 0 || Api.screen-shown): RoundBtn {
                 icon: Api.screen-shown ? @image-url("icons/close.svg") : @image-url("icons/show.svg");
                 label: Api.screen-shown ? @tr("Stop showing this screen") : Api.online > 1 ? @tr("Show this screen on another device") : @tr("Show this screen on {}", Api.device.name);
@@ -1121,7 +1128,9 @@ component Slab inherits Card {
                 property <float> w: root.wide ? 1 : 0;
                 animate k, w { duration: Theme.grand; easing: ease-in-out; }
                 property <length> square: min(root.art-size, root.width * 0.42);
-                property <length> video: min(root.art-size * 16 / 9, root.width * 0.42);
+                property <bool> low: root.art-size < 120px && !root.big;
+                // In a low window or a narrow card the title needs the width more than the picture does.
+                property <length> video: min(root.art-size * 16 / 9, root.width * (low || root.width < 310px ? 0.3 : 0.42));
                 property <length> small-width: square + (video - square) * w;
                 property <length> small-height: square + (video * 9 / 16 - square) * w;
                 property <length> beside: max(small-height, credits.preferred-height);
@@ -1143,6 +1152,7 @@ component Slab inherits Card {
                     opacity: root.has * min(1, 1 - root.far) * root.dim;
                     media: root.media;
                     ink: root.ink;
+                    low: both.low;
                 }
                 Cover {
                     x: root.far != 0 ? (dock.absolute-position.x - both.absolute-position.x) * root.far : 0px;
@@ -2903,6 +2913,8 @@ export component WishWindow inherits Window {
             drop-shadow-offset-y: 6px;
             TouchArea { }
             sheet := WishBox { y: 0; width: parent.width; }
+            // What has no shadow has a line, or nobody sees where it ends over something of the same colour.
+            if Theme.flat: Rectangle { border-width: 1px; border-color: Theme.edge; }
         }
     }
 }
