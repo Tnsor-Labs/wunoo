@@ -779,7 +779,7 @@ msgid "This computer"
 msgstr "Este ordenador"
 
 msgid "Name shown on your other devices"
-msgstr "Nombre que se muestra en tus otros dispositivos"
+msgstr "Nombre en tus otros dispositivos"
 
 msgid "Save"
 msgstr "Guardar"

@@ -5,10 +5,10 @@ msgstr ""
 
 #: crates/wunoo-desktop/ui/main.slint
 msgid "Calling {}"
-msgstr "Appel de {}"
+msgstr "Appelle {}"
 
 msgid "Calling {} on {}"
-msgstr "Appel de {} sur {}"
+msgstr "Appelle {} sur {}"
 
 msgid "More for {}"
 msgstr "Plus pour {}"
