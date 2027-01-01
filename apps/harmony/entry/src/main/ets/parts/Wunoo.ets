@@ -27,6 +27,14 @@ export interface Arrival {
   item: Handoff;
 }
 
+/** What is on its way from one device to another, neither of them this one. */
+interface Passing {
+  from: string;
+  to: string;
+  title: string;
+  at: number;
+}
+
 /** A folder of another device, as far as it has told. */
 export interface Folder {
   on: string;
@@ -113,6 +121,10 @@ export class Wunoo {
   private clears: number = 0;
   private waiting: string = '';
   private cards: Map<string, string[]> = new Map();
+  /** What was asked for to be given on, by the device that has it. */
+  private passing: Map<string, Passing> = new Map();
+  /** And what was given on, until that one says whether it plays. */
+  private passed: Map<string, Passing> = new Map();
 
   get paired(): Peer[] {
     return this.peers.filter(p => p.status !== 'nearby');
@@ -382,7 +394,51 @@ export class Wunoo {
   }
 
   continueHere(on: string, p: Player): void {
+    this.passing.delete(on);
     this.trySend(on, { t: 'handoff_request', player: p.id });
+  }
+
+  /** What plays on one goes on on another. They need not know each other. */
+  pass(on: string, p: Player, to: string): void {
+    this.passing.set(on, { from: on, to: to, title: p.title, at: Date.now() });
+    if (!this.trySend(on, { t: 'handoff_request', player: p.id })) {
+      this.passing.delete(on);
+    }
+  }
+
+  /** Whether it was for another device. Then it is on its way there. */
+  private passOn(peer: string, item: Handoff): boolean {
+    const way = this.passing.get(peer);
+    this.passing.delete(peer);
+    if (way === undefined || Date.now() - way.at > 20000) {
+      return false;
+    }
+    item.from = this.nameOf(peer);
+    way.title = item.title;
+    this.passed.set(item.id, way);
+    if (!this.trySend(way.to, { t: 'handoff', item: item })) {
+      this.passed.delete(item.id);
+      this.send(peer, { t: 'handoff_result', id: item.id, ok: false, detail: say("{} is not reachable right now", this.nameOf(way.to)) });
+    }
+    return true;
+  }
+
+  private opened(peer: string, m: Msg): void {
+    const ok = m.ok === true;
+    if (!ok) {
+      this.tell(m.detail !== undefined && m.detail !== '' ? m.detail : say("{} could not open it", this.nameOf(peer)));
+    }
+    const id = m.id ?? '';
+    const way = this.passed.get(id);
+    if (way === undefined || way.to !== peer) {
+      return;
+    }
+    this.passed.delete(id);
+    if (ok) {
+      this.tell(say("Continuing {} on {}", way.title, this.nameOf(peer)).replace('  ', ' '));
+    }
+    // Only now does the first one pause.
+    this.send(way.from, { t: 'handoff_result', id: id, ok: ok, detail: m.detail ?? '' });
   }
 
   async open(a: Arrival): Promise<void> {
@@ -620,6 +676,7 @@ export class Wunoo {
         break;
       case 'disconnected':
         this.plays.delete(peer);
+        this.passing.delete(peer);
         this.calls = this.calls.filter(c => c.peer !== peer);
         this.chats.disconnected(peer);
         if (this.offeredBy === peer) {
@@ -686,7 +743,7 @@ export class Wunoo {
         this.plays.set(peer, m.players ?? []);
         break;
       case 'handoff':
-        if (m.item !== undefined) {
+        if (m.item !== undefined && !this.passOn(peer, m.item)) {
           const a: Arrival = { from: peer, item: m.item };
           if (this.seen && m.item.waits !== true) {
             this.open(a);
@@ -700,9 +757,7 @@ export class Wunoo {
         this.send(peer, { t: 'problem', text: say("Nothing is playing on {}", this.name) });
         break;
       case 'handoff_result':
-        if (m.ok !== true) {
-          this.tell(m.detail !== undefined && m.detail !== '' ? m.detail : say("{} could not open it", this.nameOf(peer)));
-        }
+        this.opened(peer, m);
         break;
       case 'clipboard':
         if (this.pastes) {
@@ -792,6 +847,7 @@ export class Wunoo {
         }
         break;
       case 'problem':
+        this.passing.delete(peer);
         this.tell(m.text ?? '');
         break;
       default:

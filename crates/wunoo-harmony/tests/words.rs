@@ -62,6 +62,17 @@ fn it_pairs_talks_and_sends() {
     assert_eq!(a.ask(json!({ "do": "send", "peer": bt, "msg": { "t": "ring", "on": true } })), json!(true));
     b.hear("that it is to ring", |v| v["msg"]["t"] == "ring" && v["msg"]["on"] == true);
 
+    // What plays is given on as it came, and only says where it is from.
+    let item = wunoo_core::Handoff {
+        id: "1".into(), url: "https://a.b/c".into(), position_ms: Some(87_000), duration_ms: Some(254_000), playing: true, speed: Some(1.5), ..Default::default()
+    };
+    assert!(b.node.send(at.as_str().unwrap().to_owned(), wunoo_core::Msg::Handoff { item: item.clone() }));
+    let mut came = a.hear("what plays", |v| v["msg"]["t"] == "handoff")["msg"]["item"].clone();
+    came["from"] = json!("Laptop");
+    assert_eq!(a.ask(json!({ "do": "send", "peer": bt, "msg": { "t": "handoff", "item": came } })), json!(true));
+    let back = b.hear("it again", |v| v["msg"]["t"] == "handoff")["msg"]["item"].clone();
+    assert_eq!(back, serde_json::to_value(wunoo_core::Handoff { from: "Laptop".into(), ..item }).unwrap());
+
     let file = a.home.path().join("letter.txt");
     std::fs::write(&file, "dear all").unwrap();
     a.ask(json!({ "do": "send_files", "peer": bt, "files": [{ "name": "letter.txt", "size": 8, "path": file }] }));
@@ -88,6 +99,7 @@ fn all_that_the_app_says_is_understood() {
         json!({ "t": "media_command", "player": "p", "action": "next" }),
         json!({ "t": "media_command", "player": "p", "action": "previous" }),
         json!({ "t": "handoff_request", "player": "p" }),
+        json!({ "t": "handoff", "item": { "id": "1", "url": "https://a.b", "title": "a", "from": "b" } }),
         json!({ "t": "handoff_result", "id": "1", "ok": false, "detail": "" }),
         json!({ "t": "ring", "on": true }),
         json!({ "t": "clipboard", "text": "a" }),

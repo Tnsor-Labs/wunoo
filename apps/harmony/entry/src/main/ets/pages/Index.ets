@@ -171,6 +171,17 @@ struct DeviceCard {
         }
         .justifyContent(FlexAlign.Start)
         .width('100%')
+        // What plays there can also go on on a third one.
+        if (this.player !== undefined) {
+          ForEach(this.w.online.filter(p => p.id !== this.device.id), (to: Peer) => {
+            Pill({ text: say("Continue on {}", to.name), fill: $r('app.color.raised'), ink: $r('app.color.ink'), wide: true, does: () => {
+              if (this.player !== undefined) {
+                this.w.pass(this.device.id, this.player, to.id);
+              }
+              this.more = false;
+            } })
+          }, (to: Peer) => to.id)
+        }
       }
       if (this.player !== undefined) {
         this.playing(this.player)

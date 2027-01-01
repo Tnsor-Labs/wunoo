@@ -2,6 +2,7 @@
 export const WORDS: Record<string, Record<string, string>> = {
  "es": {
   "Continue here": "Continuar aquí",
+  "Continue on {}": "Continuar en {}",
   "More for {}": "Más para {}",
   "From all your devices?": "¿De todos tus dispositivos?",
   "Remove": "Quitar",
@@ -76,6 +77,7 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Turn off": "Apagar",
   "Allow \\\"All files\\\" in Wunoo's settings on {} first": "Permite primero “Todos los archivos” en los ajustes de Wunoo en {}",
   "Choose a folder to share in Wunoo's settings on {} first": "Elige primero una carpeta para compartir en los ajustes de Wunoo en {}",
+  "Continuing {} on {}": "Continuando {} en {}",
   "{} could not open it": "{} no pudo abrirlo",
   "Nothing is playing on {}": "En {} no suena nada",
   "{} refused to open that kind of link": "{} se negó a abrir ese tipo de enlace",
@@ -123,6 +125,7 @@ export const WORDS: Record<string, Record<string, string>> = {
  },
  "fr": {
   "Continue here": "Continuer ici",
+  "Continue on {}": "Continuer sur {}",
   "More for {}": "Plus pour {}",
   "From all your devices?": "De tous vos appareils ?",
   "Remove": "Retirer",
@@ -197,6 +200,7 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Turn off": "Éteindre",
   "Allow \\\"All files\\\" in Wunoo's settings on {} first": "Autorisez d’abord “Tous les fichiers” dans les paramètres de Wunoo sur {}",
   "Choose a folder to share in Wunoo's settings on {} first": "Choisissez d’abord un dossier à partager dans les paramètres de Wunoo sur {}",
+  "Continuing {} on {}": "{} continue sur {}",
   "{} could not open it": "{} n’a pas pu l’ouvrir",
   "Nothing is playing on {}": "Rien n’est en lecture sur {}",
   "{} refused to open that kind of link": "{} a refusé d’ouvrir ce genre de lien",
@@ -244,6 +248,7 @@ export const WORDS: Record<string, Record<string, string>> = {
  },
  "pt": {
   "Continue here": "Continuar aqui",
+  "Continue on {}": "Continuar em {}",
   "More for {}": "Mais para {}",
   "From all your devices?": "De todos os seus dispositivos?",
   "Remove": "Remover",
@@ -318,6 +323,7 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Turn off": "Desligar",
   "Allow \\\"All files\\\" in Wunoo's settings on {} first": "Permita primeiro “Todos os ficheiros” nas definições do Wunoo em {}",
   "Choose a folder to share in Wunoo's settings on {} first": "Escolha primeiro uma pasta para partilhar nas definições do Wunoo em {}",
+  "Continuing {} on {}": "A continuar {} em {}",
   "{} could not open it": "{} não conseguiu abrir",
   "Nothing is playing on {}": "Nada está a tocar em {}",
   "{} refused to open that kind of link": "{} recusou abrir esse tipo de link",
