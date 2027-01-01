@@ -113,6 +113,14 @@ jobs:
           - { on: "opensuse/tumbleweed", get: "zypper --non-interactive --no-gpg-checks install --no-recommends --allow-unsigned-rpm", also: "xorg-x11-server-Xvfb" }
     container: ${{ matrix.on }}
     steps:
+      # Now and then its servers do not answer. Then the same comes from where they send others to.
+      - if: startsWith(matrix.on, 'opensuse')
+        run: |
+          zypper --non-interactive refresh repo-oss && exit 0
+          zypper --non-interactive modifyrepo --disable --all
+          zypper --non-interactive addrepo https://mirrorcache.opensuse.org/tumbleweed/repo/oss/ elsewhere
+          for i in 1 2 3; do zypper --non-interactive refresh elsewhere && exit 0; sleep 30; done
+          exit 1
       # openSUSE comes without what unpacks it.
       - run: command -v gzip || zypper --non-interactive install tar gzip
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
