@@ -14,6 +14,7 @@ import android.os.SystemClock
 import app.wunoo.PhoneListener
 import app.wunoo.Wunoo
 import java.io.ByteArrayOutputStream
+import kotlin.math.abs
 import uniffi.wunoo.Handoff
 import uniffi.wunoo.MediaAction
 import uniffi.wunoo.Player
@@ -128,6 +129,7 @@ object Media {
             canPrevious = can(PlaybackState.ACTION_SKIP_TO_PREVIOUS),
             url = link(m),
             art = art(m),
+            speed = s.playbackSpeed.takeIf { it in .05f..16f && abs(it - 1) > .005f },
         )
     }
 
@@ -176,9 +178,12 @@ object Media {
     fun now(p: Player): Player {
         val pos = p.positionMs ?: return p
         if (!p.playing) return p
-        val t = pos + (clock() - readAt).coerceAtLeast(0).toULong()
+        val t = pos + ran(p, readAt).toULong()
         return p.copy(positionMs = p.durationMs?.let { minOf(t, it) } ?: t)
     }
+
+    /** How far it has played since then. */
+    fun ran(p: Player, since: Long): Long = ((clock() - since).coerceAtLeast(0) * (p.speed ?: 1f).toDouble()).toLong()
 
     fun control(id: String, action: MediaAction) {
         main.post {
@@ -238,7 +243,9 @@ object Media {
         val at = state.position + ((now - state.lastPositionUpdateTime) * state.playbackSpeed).toLong()
         val since = a.placed
         if (since == null) {
-            if (kotlin.math.abs(at - position) > 4_000) c.transportControls.seekTo(position)
+            val speed = a.item.speed
+            if (speed != null && state.actions and SPEED != 0L) c.transportControls.setPlaybackSpeed(speed)
+            if (abs(at - position) > 4_000) c.transportControls.seekTo(position)
             // If the app had this loaded already, it plays before it has dealt with the link,
             // and then starts over. Watch it for a moment.
             arriving = a.copy(placed = now, until = now + SETTLES)
@@ -248,6 +255,9 @@ object Media {
     }
 
     private const val SETTLES = 8_000L
+
+    /** The name that it has for this is newer than the oldest Android that Wunoo is for. */
+    private const val SPEED = 1L shl 22
 
     private fun matches(c: MediaController, a: Arrival): Boolean {
         if (a.pkg != null && c.packageName != a.pkg) return false

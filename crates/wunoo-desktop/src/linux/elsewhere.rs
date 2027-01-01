@@ -122,6 +122,11 @@ impl Elsewhere {
             iface.can_go_previous_changed(to).await?;
             iface.can_seek_changed(to).await?;
         }
+        if a.speed != b.speed {
+            iface.rate_changed(to).await?;
+            iface.minimum_rate_changed(to).await?;
+            iface.maximum_rate_changed(to).await?;
+        }
         let jump = |p: &LocalPlayer| p.now().position_ms.unwrap_or(0) as i64;
         if (jump(&before) - jump(p)).abs() > 2000 {
             Remote::seeked(to, jump(p) * 1000).await?;
@@ -257,15 +262,15 @@ impl Remote {
     }
     #[zbus(property)]
     fn rate(&self) -> f64 {
-        1.0
+        self.now.player.speed.map_or(1.0, f64::from)
     }
     #[zbus(property)]
     fn minimum_rate(&self) -> f64 {
-        1.0
+        self.rate().min(1.0)
     }
     #[zbus(property)]
     fn maximum_rate(&self) -> f64 {
-        1.0
+        self.rate().max(1.0)
     }
     #[zbus(property)]
     fn volume(&self) -> f64 {

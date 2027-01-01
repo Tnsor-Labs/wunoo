@@ -49,6 +49,8 @@ fn told(name: &str, text: impl Fn(&str) -> Option<String>, number: impl Fn(&str)
         can_previous: true,
         url: text("Track ID").and_then(|t| Some(format!("https://open.spotify.com/track/{}", t.strip_prefix("spotify:track:")?))),
         art: None,
+        // They play at one speed only.
+        speed: None,
     };
     Some(LocalPlayer { player, art_url: None, at: Instant::now() })
 }

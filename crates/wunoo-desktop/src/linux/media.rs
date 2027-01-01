@@ -143,6 +143,10 @@ async fn read(conn: &Connection, bus: &str) -> Result<Option<LocalPlayer>> {
             can_previous: flag(&p, "CanGoPrevious"),
             url,
             art: None,
+            speed: match p.get("Rate").map(|v| &**v) {
+                Some(Value::F64(r)) => Player::speed_of(*r),
+                _ => None,
+            },
         },
         art_url: Some(text(&meta, "mpris:artUrl")).filter(|u| !u.is_empty()),
         at: std::time::Instant::now(),

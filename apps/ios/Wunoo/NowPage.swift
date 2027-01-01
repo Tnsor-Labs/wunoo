@@ -167,7 +167,7 @@ private struct Playing: View {
     }
 
     private func now(_ d: Date) -> Double {
-        let from = Double(player.positionMs ?? 0) + (player.playing ? d.timeIntervalSince(at) * 1000 : 0)
+        let from = Double(player.positionMs ?? 0) + (player.playing ? d.timeIntervalSince(at) * 1000 * Double(player.speed ?? 1) : 0)
         return min(max(from, 0), Double(player.durationMs ?? .max))
     }
 }

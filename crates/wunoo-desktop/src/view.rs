@@ -270,6 +270,8 @@ pub struct Media {
     pub can_seek: bool,
     pub can_next: bool,
     pub can_previous: bool,
+    /// As in `wunoo_core::Player`.
+    pub speed: Option<f32>,
     #[serde(skip)]
     pub art: Option<Arc<Vec<u8>>>,
 }

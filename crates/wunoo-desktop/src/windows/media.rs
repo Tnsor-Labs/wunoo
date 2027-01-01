@@ -155,7 +155,9 @@ fn read(id: &str, s: &Session) -> Result<Option<LocalPlayer>> {
     let (start, end) = (ms(time.StartTime()?), ms(time.EndTime()?));
     let duration = end.saturating_sub(start);
     // It says where it was at some moment, which may be a while ago.
+    let speed = play.PlaybackRate().and_then(|r| r.Value()).ok().and_then(Player::speed_of);
     let since = if playing { ago(time.LastUpdatedTime()?.UniversalTime) } else { 0 };
+    let since = (since as f64 * f64::from(speed.unwrap_or(1.0))) as u64;
     let position = (ms(time.Position()?) + since).saturating_sub(start);
     let artist = about.Artist()?.to_string();
     Ok(Some(LocalPlayer {
@@ -172,6 +174,7 @@ fn read(id: &str, s: &Session) -> Result<Option<LocalPlayer>> {
             can_previous: can.IsPreviousEnabled()?,
             url: None,
             art: None,
+            speed,
             title,
         },
         art_url: picture(&about).ok(),

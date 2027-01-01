@@ -42,7 +42,7 @@ You need [Rust](https://rustup.rs) 1.93 or newer. What else depends on the part 
 | Android | all | JDK 17 or 21, the Android SDK, and an NDK | `rustup target add aarch64-linux-android x86_64-linux-android`, then in `apps/android`: `./gradlew :app:installDebug` |
 | iPhone and iPad | a Mac | Xcode 16 or newer | `scripts/build-ios-core.sh`, then open `apps/ios/Wunoo.xcodeproj` |
 | HarmonyOS | Linux | the SDK of OpenHarmony and hvigor | see [harmony.yml](.github/workflows/harmony.yml), which gets both |
-| Browser extension | all | nothing to build | load `apps/browser-extension` as an unpacked extension |
+| Browser extension | all | nothing to build | load `apps/browser-extension` as an unpacked extension; `scripts/try-extension.py` tries it in a Chrome without a window |
 
 **You do not have two devices?** Wunoo can show all of its pages with made-up ones, in windows of many sizes, light and dark:
 

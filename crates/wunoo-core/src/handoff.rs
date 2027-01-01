@@ -113,6 +113,7 @@ pub fn from_player(p: &Player) -> Option<Handoff> {
         playing: p.playing,
         from: String::new(),
         waits: false,
+        speed: p.speed,
     })
 }
 

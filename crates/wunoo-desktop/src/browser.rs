@@ -41,6 +41,8 @@ pub struct TabPlayer {
     duration: Option<f64>,
     can_next: bool,
     can_previous: bool,
+    /// Extensions before this one do not say it.
+    speed: f64,
 }
 
 impl TabPlayer {
@@ -61,9 +63,30 @@ impl TabPlayer {
                 can_previous: self.can_previous,
                 url: Some(self.url),
                 art: None,
+                speed: Player::speed_of(self.speed),
             },
             art_url: self.art,
             at: Instant::now(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tab_says_how_fast_it_plays() {
+        let speed = |more: &str| {
+            let m = format!(r#"{{"type":"players","players":[{{"id":"1:0","title":"A film","playing":true,"position":12.5,"duration":90{more}}}]}}"#);
+            match serde_json::from_str(&m).unwrap() {
+                FromBrowser::Players { players } => players.into_iter().next().unwrap().into_local().player.speed,
+                m => panic!("{m:?}"),
+            }
+        };
+        assert_eq!(speed(r#","speed":1.5"#), Some(1.5));
+        assert_eq!(speed(r#","speed":1"#), None);
+        // The extension may be older than the app.
+        assert_eq!(speed(""), None);
     }
 }

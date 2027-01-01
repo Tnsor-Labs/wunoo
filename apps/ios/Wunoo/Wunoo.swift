@@ -630,7 +630,7 @@ extension Wunoo {
         ]
         there["b"] = Remote(players: [Player(
             id: "1", app: "YouTube", title: "How a lighthouse lens is made", artist: "Workshop films", album: "", playing: true, positionMs: 87_000,
-            durationMs: 254_000, canSeek: true, canNext: true, canPrevious: true, url: nil, art: ProcessInfo.processInfo.environment["WUNOO_COVER"].map { _ in drawn() }
+            durationMs: 254_000, canSeek: true, canNext: true, canPrevious: true, url: nil, art: ProcessInfo.processInfo.environment["WUNOO_COVER"].map { _ in drawn() }, speed: nil
         )], at: Date())
         volumes["b"] = 60
         if ProcessInfo.processInfo.environment["WUNOO_PAGE"] == "messages" { news.pretend() }

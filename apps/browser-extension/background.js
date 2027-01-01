@@ -97,7 +97,7 @@ async function onApp(m) {
     api.tabs.sendMessage(tab, m, { frameId: frame }).catch(() => {});
   } else if (m.type === "open") {
     const tab = await api.tabs.create({ url: m.url, active: true });
-    if (m.position != null || m.playing) arrivals.set(tab.id, { position: m.position, playing: m.playing });
+    if (m.position != null || m.playing) arrivals.set(tab.id, { position: m.position, playing: m.playing, speed: m.speed });
     api.windows.update(tab.windowId, { focused: true }).catch(() => {});
   } else if (m.type === "get_active") {
     const tab = await activeTab();

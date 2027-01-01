@@ -100,7 +100,7 @@ object Elsewhere {
             x.artBytes = p.art
             x.art = p.art?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
         }
-        if (fresh == null || renamed || fresh.copy(playing = p.playing, positionMs = p.positionMs) != p) {
+        if (fresh == null || renamed || fresh.copy(playing = p.playing, positionMs = p.positionMs, speed = p.speed) != p) {
             x.session.setMetadata(
                 MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, p.title)
@@ -120,7 +120,7 @@ object Elsewhere {
                 .setActions(can)
                 .setState(
                     if (p.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
-                    p.positionMs?.toLong() ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (p.playing) 1f else 0f, at,
+                    p.positionMs?.toLong() ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (p.playing) p.speed ?: 1f else 0f, at,
                 )
                 .addCustomAction(HERE, say("Continue here"), R.drawable.ic_here)
                 .build(),

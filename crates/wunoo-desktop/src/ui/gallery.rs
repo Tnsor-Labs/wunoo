@@ -124,7 +124,7 @@ fn device(id: &str, name: &str, kind: &str) -> view::Device {
 fn media(id: &str, app: &str, title: &str, artist: &str, art: Option<Arc<Vec<u8>>>) -> view::Media {
     view::Media {
         id: id.into(), app: app.into(), title: title.into(), artist: artist.into(), playing: true,
-        position_ms: Some(83_000), duration_ms: Some(254_000), can_seek: true, can_next: true, can_previous: true, art,
+        position_ms: Some(83_000), duration_ms: Some(254_000), can_seek: true, can_next: true, can_previous: true, speed: None, art,
     }
 }
 

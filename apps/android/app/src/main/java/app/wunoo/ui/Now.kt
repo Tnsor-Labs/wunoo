@@ -847,12 +847,12 @@ private fun Art(image: ImageBitmap?, ink: Color, modifier: Modifier) {
 private fun position(player: Player, readAt: Long?): Long {
     val total = player.durationMs?.toLong() ?: Long.MAX_VALUE
     var position by remember { mutableLongStateOf(0) }
-    LaunchedEffect(player.id, player.title, player.playing, player.positionMs, readAt) {
+    LaunchedEffect(player.id, player.title, player.playing, player.positionMs, player.speed, readAt) {
         while (true) {
             val base = player.positionMs?.toLong() ?: 0
             position = when {
                 !player.playing -> base
-                readAt != null -> base + Media.clock() - readAt
+                readAt != null -> base + Media.ran(player, readAt)
                 else -> Media.now(player).positionMs?.toLong() ?: 0
             }.coerceIn(0, total)
             if (!player.playing) break

@@ -55,6 +55,7 @@
         playing: !current.paused && !current.ended,
         position: current.currentTime,
         duration: Number.isFinite(current.duration) ? current.duration : null,
+        speed: current.playbackRate,
         canNext: !!youtubeButton(".ytp-next-button"),
         canPrevious: !!youtubeButton(".ytp-prev-button"),
       },
@@ -84,9 +85,10 @@
 
   // This page was opened to continue something: go to the right second.
   function land(el) {
-    const { position, playing } = arrival;
+    const { position, playing, speed } = arrival;
     arrival = null;
     if (position && Math.abs(el.currentTime - position) > 3) el.currentTime = position;
+    if (speed) el.playbackRate = speed;
     // May be refused without a click on the page; it then waits at the right spot.
     if (playing) el.play().catch(() => {});
   }

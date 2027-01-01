@@ -190,9 +190,10 @@ class QuickActivity : AskingActivity() {
                 val b = intent.getBundleExtra("item")!!
                 // The other device played on until this tap.
                 val late = if (b.getBoolean("playing")) Media.clock() - b.getLong("at") else 0
+                val speed = b.getFloat("speed").takeIf { it > 0 }
                 val item = Handoff(
                     b.getString("id")!!, b.getString("url")!!, b.getString("title")!!, b.getString("subtitle")!!,
-                    b.getLong("position", -1).takeIf { it >= 0 }?.let { (it + late).toULong() }, null, b.getBoolean("playing"), "", false,
+                    b.getLong("position", -1).takeIf { it >= 0 }?.let { (it + (late * (speed ?: 1f)).toLong()).toULong() }, null, b.getBoolean("playing"), "", false, speed,
                 )
                 Opener.open(this, intent.getStringExtra("peer")!!, item)
             }
@@ -246,6 +247,7 @@ class QuickActivity : AskingActivity() {
                 putString("subtitle", i.subtitle)
                 putLong("position", i.positionMs?.toLong() ?: -1)
                 putBoolean("playing", i.playing)
+                putFloat("speed", i.speed ?: 0f)
                 putLong("at", Media.clock())
             },
         )

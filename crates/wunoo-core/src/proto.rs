@@ -7,6 +7,8 @@
 //! * message types may be added; unknown ones decode to [`Msg::Unknown`];
 //! * fields are never repurposed and types never renamed.
 
+use std::time::Duration;
+
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -52,6 +54,9 @@ pub struct Handoff {
     /// says so: nothing is to sound in a pocket.
     #[serde(skip_serializing_if = "is_false")]
     pub waits: bool,
+    /// As in [`Player`]. It goes on like that where it arrives, if that can be.
+    #[serde(deserialize_with = "sane_speed", skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -77,6 +82,32 @@ pub struct Player {
     /// JPEG or PNG, at most a few hundred pixels wide.
     #[serde(with = "serde_bytes")]
     pub art: Option<Vec<u8>>,
+    /// How many seconds of it pass in one second, if that is not one. Older versions do not say it.
+    #[serde(deserialize_with = "sane_speed", skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f32>,
+}
+
+impl Player {
+    /// What a player says about its speed, for [`Player::speed`]. Some say nothing useful, such as 0 while
+    /// they are paused.
+    pub fn speed_of(says: f64) -> Option<f32> {
+        ((0.05..=16.0).contains(&says) && (says - 1.0).abs() > 0.005).then_some(says as f32)
+    }
+
+    /// Where it is by now, if it was at `position_ms` so long ago.
+    pub fn after(&self, ago: Duration) -> Option<u64> {
+        let at = self.position_ms?;
+        if !self.playing {
+            return Some(at);
+        }
+        let t = at.saturating_add((ago.as_secs_f64() * 1000.0 * f64::from(self.speed.unwrap_or(1.0))) as u64);
+        Some(self.duration_ms.map_or(t, |d| t.min(d)))
+    }
+}
+
+/// Others may say anything, and it is reckoned with.
+fn sane_speed<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f32>, D::Error> {
+    Ok(Option::<f64>::deserialize(d)?.and_then(Player::speed_of))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1057,6 +1088,7 @@ mod tests {
                 id: "a".into(),
                 art: Some(vec![0, 159, 255]),
                 position_ms: Some(5),
+                speed: Some(1.75),
                 ..Default::default()
             }],
         };
@@ -1067,6 +1099,31 @@ mod tests {
             action: MediaAction::Seek { position_ms: 9 },
         };
         assert_eq!(decode::<Msg>(&encode(&m).unwrap()).unwrap(), m);
+    }
+
+    #[test]
+    fn time_goes_by_as_fast_as_it_plays() {
+        let plays = |speed| Player { playing: true, position_ms: Some(60_000), duration_ms: Some(300_000), speed, ..Default::default() };
+        let minute = Duration::from_secs(60);
+        assert_eq!(plays(None).after(minute), Some(120_000));
+        assert_eq!(plays(Some(1.5)).after(minute), Some(150_000));
+        assert_eq!(plays(Some(0.5)).after(minute), Some(90_000));
+        assert_eq!(plays(Some(2.0)).after(minute * 10), Some(300_000));
+        assert_eq!(Player { playing: false, ..plays(Some(2.0)) }.after(minute), Some(60_000));
+        assert_eq!(Player { position_ms: None, ..plays(Some(2.0)) }.after(minute), None);
+
+        // The usual speed is not worth a word, and what makes no sense is none.
+        assert_eq!([1.0, 0.0, -1.0, 1e9, f64::NAN, f64::INFINITY].map(Player::speed_of), [None; 6]);
+        #[derive(Serialize)]
+        struct Says {
+            t: &'static str,
+            players: Vec<std::collections::BTreeMap<&'static str, f32>>,
+        }
+        let read = |speed: f32| match decode::<Msg>(&encode(&Says { t: "media", players: vec![[("speed", speed)].into()] }).unwrap()).unwrap() {
+            Msg::Media { players } => players[0].speed,
+            m => panic!("{m:?}"),
+        };
+        assert_eq!([1.25, 1.0, f32::NAN, -2.0, 1e30].map(read), [Some(1.25), None, None, None, None]);
     }
 
     #[test]

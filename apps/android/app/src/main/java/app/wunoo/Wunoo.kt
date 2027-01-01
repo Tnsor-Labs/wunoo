@@ -737,6 +737,7 @@ object Wunoo {
                 positionMs = source?.positionMs,
                 durationMs = source?.durationMs,
                 playing = source?.playing ?: false,
+                speed = source?.speed,
             ),
             source?.id,
         )

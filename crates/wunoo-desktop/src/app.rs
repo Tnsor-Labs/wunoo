@@ -81,12 +81,7 @@ pub struct LocalPlayer {
 impl LocalPlayer {
     /// The player with its position brought up to date.
     pub fn now(&self) -> Player {
-        let mut p = self.player.clone();
-        if p.playing && let Some(pos) = p.position_ms {
-            let t = pos + self.at.elapsed().as_millis() as u64;
-            p.position_ms = Some(p.duration_ms.map_or(t, |d| t.min(d)));
-        }
-        p
+        Player { position_ms: self.player.after(self.at.elapsed()), ..self.player.clone() }
     }
 }
 
@@ -2101,6 +2096,7 @@ impl App {
                 "url": url,
                 "position": position.map(|p| p as f64 / 1000.0),
                 "playing": item.playing,
+                "speed": item.speed,
             }));
             if !in_browser {
                 if let (Some(position_ms), false) = (position, handoff::link_carries_position(&url)) {
@@ -3476,6 +3472,7 @@ impl App {
                 can_seek: q.can_seek,
                 can_next: q.can_next,
                 can_previous: q.can_previous,
+                speed: q.speed,
                 art,
             }
         };

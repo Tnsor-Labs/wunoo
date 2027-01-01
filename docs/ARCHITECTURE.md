@@ -664,6 +664,9 @@ seconds, the phone has its call back.
    (Spotify), it seeks once the right title shows up in the media session.
 3. The receiver confirms, and only then does the source pause.
 
+Players also say how fast they play, if it is not the usual speed (`Player::speed`). All count the time by that, as
+nobody sends it again and again, and what is continued goes on at that speed where the player there can do it.
+
 To move something between two *other* devices, the one in your hand asks the first for the
 handoff, hands it to the second, and passes the confirmation back. So it works even
 before those two have found each other.

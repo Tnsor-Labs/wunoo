@@ -79,6 +79,8 @@ class GalleryActivity : ComponentActivity() {
         val song = player("s", "Spotify", "Slow tide", "Marta and the Harbour", cover(300, 300, 0xFF601846.toInt(), 0xFFDC783C.toInt()))
         val film = player("v", "YouTube", "How a lighthouse lens is made", "Workshop films", cover(480, 270, 0xFF185A6E.toInt(), 0xFFE6BE78.toInt()))
         val at = Media.clock()
+        // As if it had just been read.
+        Media::class.java.getDeclaredField("readAt").apply { isAccessible = true }.setLong(Media, at)
         val s = WunooState(name = "This phone", known = true, coverColors = what != "plain", peers = listOf(desk))
         return when (what) {
             "first" -> s.copy(peers = emptyList())
@@ -114,7 +116,7 @@ class GalleryActivity : ComponentActivity() {
 
     private fun player(id: String, app: String, title: String, artist: String, art: ByteArray) = Player(
         id = id, app = app, title = title, artist = artist, album = "", playing = true, positionMs = 83_000u, durationMs = 254_000u,
-        canSeek = true, canNext = true, canPrevious = true, url = null, art = art,
+        canSeek = true, canNext = true, canPrevious = true, url = null, art = art, speed = null,
     )
 
     private fun transfer(id: String, title: String, way: Direction, state: TransferState) = TransferUpdate(

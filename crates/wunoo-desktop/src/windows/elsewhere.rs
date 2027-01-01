@@ -182,7 +182,11 @@ impl Slot {
         if turned {
             c.SetPlaybackStatus(if now.playing { MediaPlaybackStatus::Playing } else { MediaPlaybackStatus::Paused })?;
         }
-        if turned || old.map(|o| o.duration_ms) != Some(now.duration_ms) || was.as_ref().is_none_or(|w| place(w).abs_diff(place(p)) > 2000) {
+        let faster = old.map(|o| o.speed) != Some(now.speed);
+        if faster {
+            c.SetPlaybackRate(now.speed.map_or(1.0, f64::from))?;
+        }
+        if turned || faster || old.map(|o| o.duration_ms) != Some(now.duration_ms) || was.as_ref().is_none_or(|w| place(w).abs_diff(place(p)) > 2000) {
             if let Some(t) = self.times.take() {
                 t.abort();
             }

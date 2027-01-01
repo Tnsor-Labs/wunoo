@@ -1413,7 +1413,7 @@ impl Screen {
     }
 
     fn position(&self, m: &view::Media) -> Option<u64> {
-        let run = if m.playing { self.at.map_or(0, |a| a.elapsed().as_millis() as u64) } else { 0 };
+        let run = if m.playing { self.at.map_or(0, |a| (a.elapsed().as_secs_f64() * 1000.0 * f64::from(m.speed.unwrap_or(1.0))) as u64) } else { 0 };
         m.position_ms.map(|p| m.duration_ms.map_or(p + run, |d| (p + run).min(d)))
     }
 
