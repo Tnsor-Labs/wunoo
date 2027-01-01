@@ -206,7 +206,7 @@ impl Handle {
             let wireless = s.way.is_some();
             match s.way {
                 Some(way) => be_display(&win, way),
-                None => accept_drops(win.window(), Some(s.peer), tx.clone(), move |on| if let Some(w) = weak.upgrade() { w.set_dragging(on) }, |_| {}),
+                None => accept_drops(win.window(), Some(s.peer), tx.clone(), move |on| if let Some(w) = weak.upgrade() { w.set_dragging(on) }, || None, |_| {}),
             }
             let act = move |a: Action| drop(tx.send(Input::Ui(a)));
             let (ask, offer, stop, hear, open) = (act.clone(), act.clone(), act.clone(), act.clone(), act.clone());
@@ -736,10 +736,16 @@ impl Window {
         let (weak, focus) = (win.as_weak(), win.as_weak());
         let held = Cell::new(winit::keyboard::ModifiersState::empty());
         let (framed, sized) = (win.as_weak(), tx.clone());
+        let (onto, follows) = (win.as_weak(), Timer::default());
         win.on_barred(move || if let Some(w) = framed.upgrade() { frame(&w) });
         accept_drops(
             win.window(), None, tx,
-            move |on| if let Some(w) = weak.upgrade() { w.global::<Api>().set_dragging(on) },
+            move |on| if let Some(w) = weak.upgrade() { bring(&w, on, &follows) },
+            move || {
+                let air = onto.upgrade()?;
+                let air = air.global::<Air>();
+                (air.get_files() && air.get_over()).then(|| air.get_over_on().into())
+            },
             move |e| {
                 let Some(w) = focus.upgrade() else { return };
                 match e {
@@ -1025,7 +1031,7 @@ fn wire(win: &MainWindow, tx: UnboundedSender<Input>) {
     on!(on_find_contacts, |q| Action::FindContacts { query: q.into() });
     on!(on_sms, |n, t| Action::Sms { number: n.into(), text: t.into() });
     on!(on_pick_files, |to| Action::PickFiles { to: given(to) });
-    on!(on_pick_folder, || Action::PickFolder { to: None });
+    on!(on_pick_folder, |to| Action::PickFolder { to: given(to) });
     on!(on_cancel_transfer, |id| Action::CancelTransfer { id: id.into() });
     on!(on_open_transfer, |id| Action::OpenTransfer { id: id.into() });
     on!(on_clear_transfers, || Action::ClearTransfers);
@@ -1119,6 +1125,47 @@ fn frame(w: &MainWindow) {
     let _ = w;
 }
 
+/// Where the mouse is in the window. It can be asked while something is dragged, when the window hears nothing of it.
+/// Not under Wayland, where nobody is told.
+fn pointer_in(w: &slint::Window) -> Option<(f32, f32)> {
+    let (x, y) = w.with_winit_window(|w| {
+        #[cfg(target_os = "macos")]
+        return crate::system::frame::pointer(w);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let (at, mouse) = (w.inner_position().ok()?, crate::system::shortcut::pointer()?);
+            Some(((mouse.0 - at.x) as f32, (mouse.1 - at.y) as f32))
+        }
+    })??;
+    Some((x / w.scale_factor(), y / w.scale_factor()))
+}
+
+/// Files are dragged over the window, or not any more. All devices show that they take them, and the one below the
+/// pointer gets them.
+fn bring(w: &MainWindow, on: bool, follows: &Timer) {
+    w.global::<Api>().set_dragging(on);
+    if !on {
+        follows.stop();
+        w.global::<Air>().set_files(false);
+        w.global::<Air>().set_over(false);
+        return;
+    }
+    // Each file says it once.
+    if follows.running() {
+        return;
+    }
+    let look = |w: &MainWindow| if let Some((x, y)) = pointer_in(w.window()) {
+        let air = w.global::<Air>();
+        air.set_hand_x(x);
+        air.set_hand_y(y);
+        // With only one there is nothing to choose.
+        air.set_files(w.global::<Api>().get_several());
+    };
+    look(w);
+    let weak = w.as_weak();
+    follows.start(TimerMode::Repeated, Duration::from_millis(30), move || if let Some(w) = weak.upgrade() { look(&w) });
+}
+
 fn front(w: &slint::Window) {
     w.set_minimized(false);
     w.with_winit_window(|w| w.focus_window());
@@ -1131,21 +1178,27 @@ fn given(s: SharedString) -> Option<String> {
 
 /// Files dragged from a file manager to this window, for the device `to` or whichever is the
 /// one to send to. They come one event each, so they are collected for a moment and sent as one
-/// transfer. `over` hears whether they are above the window, and `event` everything else.
-fn accept_drops(win: &slint::Window, to: Option<String>, tx: UnboundedSender<Input>, over: impl Fn(bool) + 'static, event: impl Fn(&WindowEvent) + 'static) {
+/// transfer. `over` hears whether they are above the window, `onto` knows the device they are let go on,
+/// if there is one, and `event` hears everything else.
+fn accept_drops(win: &slint::Window, to: Option<String>, tx: UnboundedSender<Input>, over: impl Fn(bool) + 'static, onto: impl Fn() -> Option<String> + 'static, event: impl Fn(&WindowEvent) + 'static) {
     let dropped: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
+    let goes: Rc<RefCell<Option<String>>> = Rc::default();
     let flush = Rc::new(Timer::default());
     win.on_winit_window_event(move |_, e| {
         match e {
             WindowEvent::HoveredFile(_) => over(true),
             WindowEvent::HoveredFileCancelled => over(false),
             WindowEvent::DroppedFile(p) => {
+                // With the first one. After that they are not above the window any more.
+                if dropped.borrow().is_empty() {
+                    *goes.borrow_mut() = to.clone().or_else(&onto);
+                }
                 over(false);
                 dropped.borrow_mut().push(p.clone());
-                let (dropped, to, tx) = (dropped.clone(), to.clone(), tx.clone());
+                let (dropped, goes, tx) = (dropped.clone(), goes.clone(), tx.clone());
                 flush.start(TimerMode::SingleShot, Duration::from_millis(80), move || {
                     let paths = std::mem::take(&mut *dropped.borrow_mut());
-                    let _ = tx.send(Input::Ui(Action::SendPaths { paths, to: to.clone() }));
+                    let _ = tx.send(Input::Ui(Action::SendPaths { paths, to: goes.take() }));
                 });
             }
             e => event(e),

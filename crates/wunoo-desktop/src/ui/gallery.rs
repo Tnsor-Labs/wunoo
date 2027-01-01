@@ -71,6 +71,9 @@ const SCENES: &[(&str, Page, bool, Fill)] = &[
         });
     }),
     ("devices", Page::Devices, false, |_| ()),
+    // Files from elsewhere are over the card of the tablet.
+    ("brought", Page::Now, false, |_| ()),
+    ("brought-files", Page::Files, false, |_| ()),
     ("desk", Page::Devices, false, |v| {
         v.devices[0].side = Some(Side::Left);
         v.devices[2].side = Some(Side::Above);
@@ -155,6 +158,30 @@ fn carried((w, _): (f32, f32)) -> ((f32, f32), (f32, f32)) {
     let left = if w < 680. { 12. } else if w < 960. { 110. } else { 232. };
     let to = if w < 680. { (w * 0.6, 470.) } else if w < 960. { (w * 0.8, 320.) } else if w < 1440. { (w * 0.8, 350.) } else { (w * 0.6, 200.) };
     ((left + 60., 190.), to)
+}
+
+/// A place on the tablet, in a window of that size. In the widest one it is the phone.
+fn brought(scene: &str, size: (f32, f32)) -> (f32, f32) {
+    match size.0 as u32 {
+        _ if scene == "brought" && size.0 >= 680. => carried(size).1,
+        // Further down than one sees.
+        _ if scene == "brought" => (size.0 * 0.6, size.1 - 100.),
+        ..680 => (size.0 * 0.6, 200.),
+        _ => (size.0 * 0.5, 145.),
+    }
+}
+
+/// Lets go of files there, and they have to go to that device.
+fn let_fall(w: &MainWindow, who: Option<&str>) -> Result<()> {
+    let (air, api) = (w.global::<Air>(), w.global::<Api>());
+    let to = air.get_over().then(|| air.get_over_on().to_string());
+    api.set_dragging(false);
+    air.set_files(false);
+    air.set_over(false);
+    if who.is_some() && to.as_deref() != who {
+        bail!("files over {who:?} go to {to:?}");
+    }
+    Ok(())
 }
 
 /// Lets go of the cover there. Whoever is under it has to get what plays here, and nobody if there is no one.
@@ -372,6 +399,13 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     _ => PointerReleased { position: at(0.5), button: Left },
                 });
             }
+            5 if scene.0.starts_with("brought") => {
+                w.global::<Api>().set_dragging(true);
+                let (air, (x, y)) = (w.global::<Air>(), brought(scene.0, *size));
+                air.set_hand_x(x);
+                air.set_hand_y(y);
+                air.set_files(true);
+            }
             5 | 6 | 7 | 8 if scene.0 == "carried" => {
                 use slint::platform::{PointerEventButton::Left, WindowEvent::*};
                 let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
@@ -420,6 +454,8 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                 let done = match (scene.0, placed(*size)) {
                     ("carried", _) => let_go(&w, carried(*size).1, &mut rx),
                     ("placed", Some((_, to))) => put_down(&w, to, &mut rx),
+                    ("brought", _) => let_fall(&w, match size.0 as u32 { ..680 => None, 680..1440 => Some("t"), _ => Some("p") }),
+                    ("brought-files", _) => let_fall(&w, Some("t")),
                     ("parted", _) => parted(&w).map_or(Ok(()), |(_, last)| part(&w, last, &mut rx)),
                     _ => Ok(()),
                 };

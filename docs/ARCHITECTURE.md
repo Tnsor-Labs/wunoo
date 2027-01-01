@@ -697,6 +697,10 @@ One can also take the cover there oneself (`Grip` and `Carried` in `air.slint`, 
 could take it shows an edge, and the one it is over says what happens if one lets go. Its flight begins in the hand
 then. Let go anywhere else, it goes back. On a phone a finger rests on it first, as the page scrolls otherwise.
 
+Files that are dragged over the window on a computer go the same way, to the card they are let go on. The window hears
+that they are there, but not where (winit does not say it), so as long as they are above it, it asks the system for
+the pointer (`bring` in `ui.rs`). Under Wayland nobody is told where that is, and one chooses the device afterwards.
+
 ### Dots that went missing
 
 On a Tiger Lake with Mesa 25.2, icons had holes in one of three starts, and outlines had gaps. What

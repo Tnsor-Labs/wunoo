@@ -39,6 +39,9 @@ export global Air {
     in-out property <Place> lifted;
     in-out property <length> hand-x;
     in-out property <length> hand-y;
+    // Files from elsewhere are over the window, and the hand with them. All other devices could get them, those that are
+    // away as soon as they are back.
+    in-out property <bool> files;
     // Cards may be scrolled out of sight. They are to be seen between these two.
     in-out property <length> top;
     in-out property <length> foot;
@@ -122,10 +125,31 @@ export component Grip inherits TouchArea {
 
 // Lies behind cards that scroll, and is as large as what one sees of them.
 export component Pane inherits Rectangle {
-    property <length> top: Air.held ? self.absolute-position.y : 0px;
-    property <length> foot: Air.held ? top + self.height : 0px;
-    changed top => { if (Air.held) { Air.top = top; } }
-    changed foot => { if (Air.held) { Air.foot = foot; } }
+    property <bool> asked: Air.held || Air.files;
+    property <length> top: asked ? self.absolute-position.y : 0px;
+    property <length> foot: asked ? top + self.height : 0px;
+    changed top => { if (asked) { Air.top = top; } }
+    changed foot => { if (asked) { Air.foot = foot; } }
+}
+
+// What happens if one lets go now. It is close to the pointer, and never outside of the window.
+export component Bringing inherits Rectangle {
+    property <length> low: Air.hand-y + 26px;
+    width: min(line.preferred-width + 32px, Room.width - 16px);
+    height: 36px;
+    x: max(8px, min(Room.width - self.width - 8px, Air.hand-x - self.width / 2));
+    y: low + self.height > Room.height - 8px ? Air.hand-y - self.height - 14px : low;
+    border-radius: 18px;
+    background: Theme.there;
+    border-width: 2px;
+    border-color: Theme.on-there;
+    line := Txt {
+        x: (parent.width - self.width) / 2;
+        width: min(self.preferred-width, parent.width - 24px);
+        text: Air.over ? @tr("Send to {}", Air.over-name) : @tr("Drop, then choose where");
+        color: Theme.on-there;
+        font-weight: 700;
+    }
 }
 
 // The cover in the hand, over everything else. Let go anywhere else, it goes back to its place.
@@ -270,7 +294,7 @@ export component Card inherits Rectangle {
     in property <bool> ready;
     in property <color> tone: Theme.ink;
     // What is in the hand could go there. Cards may move meanwhile. Otherwise nobody asks.
-    property <bool> takes: Air.held && Air.held-from != id && ready;
+    property <bool> takes: (Air.held && Air.held-from != id && ready) || (Air.files && id != "");
     property <length> takes-x: takes ? self.absolute-position.x : 0px;
     property <length> takes-y: takes ? self.absolute-position.y : 0px;
     property <bool> under: takes && Air.hand-x >= takes-x && Air.hand-x < takes-x + self.width && Air.hand-y >= Air.top && Air.hand-y < Air.foot && Air.hand-y >= takes-y && Air.hand-y < takes-y + self.height;

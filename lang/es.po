@@ -4,6 +4,12 @@ msgstr ""
 "Language: es\n"
 
 #: crates/wunoo-desktop/ui/air.slint
+msgid "Send to {}"
+msgstr "Enviar a {}"
+
+msgid "Drop, then choose where"
+msgstr "Suelta y luego elige dónde"
+
 msgid "Continue here"
 msgstr "Continuar aquí"
 
@@ -341,9 +347,6 @@ msgstr "Llegan enseguida a {}."
 msgid "It connects by itself when both devices are on the same network, or near each other and paired by Bluetooth."
 msgstr "Se conecta solo cuando los dos dispositivos están en la misma red, o cerca y emparejados por Bluetooth."
 
-msgid "Drop, then choose where"
-msgstr "Suelta y luego elige dónde"
-
 msgid "What would you like to do?"
 msgstr "¿Qué quieres hacer?"
 
@@ -590,26 +593,20 @@ msgstr "Elegir archivos"
 msgid "Choose folder"
 msgstr "Elegir carpeta"
 
+msgid "Look through"
+msgstr "Explorar"
+
 msgid "Drop to send"
 msgstr "Suelta para enviar"
 
 msgid "Drop files or folders here"
-msgstr "Suelta archivos o carpetas aquí"
+msgstr "Suelta archivos aquí"
 
-msgid "Then choose which device gets them."
-msgstr "Luego elige qué dispositivo los recibe."
-
-msgid "They go straight to {}."
-msgstr "Van directamente a {}."
-
-msgid "They wait until {} is back."
-msgstr "Esperan hasta que vuelva {}."
+msgid "Out of reach. Files wait until it is back."
+msgstr "Fuera de alcance. Los archivos esperan a que vuelva."
 
 msgid "Find on all devices"
 msgstr "Buscar en todos"
-
-msgid "Look through"
-msgstr "Explorar"
 
 msgid "Latest photos"
 msgstr "Últimas fotos"
@@ -1786,9 +1783,6 @@ msgstr "No existe esa foto, o el teléfono no lo permite"
 
 msgid "Sent to {}'s clipboard"
 msgstr "Enviado al portapapeles de {}"
-
-msgid "Send to {}"
-msgstr "Enviar a {}"
 
 msgid "Send with Wunoo"
 msgstr "Enviar con Wunoo"

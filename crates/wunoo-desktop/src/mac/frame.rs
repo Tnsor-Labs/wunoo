@@ -34,3 +34,15 @@ pub fn colour(w: &Window, bar: [u8; 3], _words: [u8; 3]) {
 pub fn bare(w: &Window) {
     w.set_has_shadow(false);
 }
+
+/// Where the mouse is in what is drawn in it, in dots, also while something is dragged.
+pub fn pointer(w: &Window) -> Option<(f32, f32)> {
+    let Ok(RawWindowHandle::AppKit(h)) = w.window_handle().map(|h| h.as_raw()) else { return None };
+    MainThreadMarker::new()?;
+    // SAFETY: as above.
+    let view = unsafe { Retained::retain(h.ns_view.as_ptr().cast::<NSView>()) }?;
+    let at = view.convertPoint_fromView(view.window()?.mouseLocationOutsideOfEventStream(), None);
+    let y = if view.isFlipped() { at.y } else { view.bounds().size.height - at.y };
+    let dots = w.scale_factor();
+    Some(((at.x * dots) as f32, (y * dots) as f32))
+}

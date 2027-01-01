@@ -2,7 +2,7 @@ import { ScrollView, ListView } from "scroll.slint";
 import { Theme, Colours, Room, Seen, Follow, Reach, Txt, Fit, Icon, Btn, Choice, Field, Writer, Switch, Toggle, RoundBtn, PlayBtn, KindIcon } from "theme.slint";
 import { ScreenWindow, ShownWindow } from "screen.slint";
 import { TrayWindow, Berth, Sign } from "tray.slint";
-import { Air, Flyer, Carried, Grip, Pane, Dock, Card, Row } from "air.slint";
+import { Air, Flyer, Carried, Bringing, Grip, Pane, Dock, Card, Row } from "air.slint";
 export { Theme, Colours, ScreenWindow, ShownWindow, TrayWindow, Berth, Sign, Air }
 
 export struct Media {
@@ -312,7 +312,7 @@ export global Api {
     callback find-contacts(string);
     callback sms(string, string);
     callback pick-files(/* device, or empty to ask */ string);
-    callback pick-folder();
+    callback pick-folder(string);
     callback cancel-transfer(string);
     callback open-transfer(string);
     callback clear-transfers();
@@ -1699,8 +1699,8 @@ component NowPage inherits Rectangle {
             VerticalLayout {
                 spacing: 6px;
                 HereSlab { height: Api.has-here ? 292px + Api.art-size : 318px; }
-                if Api.several && !Api.dragging: VerticalLayout { spacing: 6px; for d in Api.devices: Tile { d: d; room: 116px; } }
-                if Api.several && Api.dragging: DropAny { height: 240px; }
+                if Api.several && (!Api.dragging || Air.files): VerticalLayout { spacing: 6px; for d in Api.devices: Tile { d: d; room: 116px; } }
+                if Api.several && Api.dragging && !Air.files: DropAny { height: 240px; }
                 if !Api.several: ThereSlab { height: self.filled ? 292px + Api.art-size : Api.device.online ? 318px : 190px; }
             }
             Goings { }
@@ -1725,12 +1725,12 @@ component NowPage inherits Rectangle {
                     height: parent.height;
                 }
                 if Api.several: Others {
-                    visible: !Api.dragging;
+                    visible: !Api.dragging || Air.files;
                     x: (parent.width + 6px) / 2;
                     width: (parent.width - 6px) / 2;
                     height: parent.height;
                 }
-                if Api.several && Api.dragging: DropAny {
+                if Api.several && Api.dragging && !Air.files: DropAny {
                     x: (parent.width + 6px) / 2;
                     width: (parent.width - 6px) / 2;
                     height: parent.height;
@@ -2232,8 +2232,50 @@ component KeepNew inherits HorizontalLayout {
     }
 }
 
+// What can be done with the files of a device.
+component FilesDo inherits HorizontalLayout {
+    in property <Device> d;
+    spacing: 8px;
+    alignment: start;
+    VerticalLayout { alignment: center; Btn { text: @tr("Choose files"); says: self.text + ", " + d.name; clicked => { Api.pick-files(d.id); } } }
+    VerticalLayout { alignment: center; Btn { icon: @image-url("icons/files.svg"); says: @tr("Choose folder") + ", " + d.name; clicked => { Api.pick-folder(d.id); } } }
+    if d.online: VerticalLayout { alignment: center; Btn { text: @tr("Look through"); says: self.text + ", " + d.name; clicked => { Api.browse(d.id); } } }
+}
+
+// Another device, to send files to: dropped on it, or chosen. And what is on it.
+component FilesRow inherits Card {
+    in property <Device> d;
+    // Without signs beside them, and below the name, all its buttons fit into a small window.
+    property <bool> low: Room.narrow;
+    id: d.id;
+    title: d.name;
+    ready: d.online;
+    height: low ? 128px : 76px;
+    border-radius: 20px;
+    background: Theme.surface;
+    border-width: Theme.rim;
+    border-color: Theme.edge;
+    HorizontalLayout {
+        y: 0;
+        height: 76px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Rectangle { width: 44px; height: 44px; border-radius: 14px; background: d.online ? Theme.idle : Theme.raised; KindIcon { kind: d.kind; tint: d.online ? Theme.on-idle : Theme.muted; width: 24px; height: 24px; } } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Txt { text: d.name; font-weight: 700; font-size: 17px; }
+            Txt { text: Api.dragging && !Api.several ? @tr("Drop to send") : d.online ? @tr("Drop files or folders here") : @tr("Out of reach. Files wait until it is back."); color: Theme.muted; font-size: Theme.small; font-weight: 500; }
+        }
+        if !root.low: FilesDo { d: root.d; }
+    }
+    if root.low: FilesDo { x: 16px; y: 72px; width: parent.width - 32px; height: 44px; d: root.d; }
+}
+
 component FilesPage inherits Rectangle {
     if Api.browsing: Browser { }
+    if !Api.browsing: Pane { }
     if !Api.browsing: all := Flickable {
         Follow { pane: all.absolute-position; wide: all.width; tall: all.height; content: all.content-height; moves <=> all.content-y; }
         content-height: max(self.height, what.min-height);
@@ -2241,64 +2283,13 @@ component FilesPage inherits Rectangle {
             y: 0;
             height: parent.content-height;
             spacing: 18px;
-            Rectangle {
-                height: 170px;
-                border-radius: 28px;
-                background: Theme.idle;
-                border-width: Api.dragging ? 4px : Theme.rim;
-                border-color: Theme.on-idle;
-                if Room.narrow: HorizontalLayout {
-                    y: parent.height - self.height;
-                    height: 64px;
-                    padding: 20px;
-                    padding-top: 0px;
-                    spacing: 8px;
-                    Btn { height: 44px; border-radius: 22px; horizontal-stretch: 1; text: @tr("Choose files"); fill: Theme.on-idle; ink: Theme.idle; clicked => { Api.pick-files(""); } }
-                    Btn { height: 44px; border-radius: 22px; horizontal-stretch: 1; text: @tr("Choose folder"); fill: Theme.on-idle.with-alpha(0.12); ink: Theme.on-idle; clicked => { Api.pick-folder(); } }
-                }
-                HorizontalLayout {
-                    y: 0;
-                    height: parent.height - (Room.narrow ? 64px : 0px);
-                    padding: Room.narrow ? 20px : 28px;
-                    padding-top: Room.narrow ? 14px : 28px;
-                    padding-bottom: Room.narrow ? 6px : 28px;
-                    spacing: 12px;
-                    VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 1;
-                        spacing: 6px;
-                        Txt { text: Api.dragging ? @tr("Drop to send") : @tr("Drop files or folders here"); color: Theme.on-idle; font-size: Room.narrow ? 20px : 22px; font-weight: 700; wrap: word-wrap; overflow: clip; }
-                        Txt { text: Api.several ? @tr("Then choose which device gets them.") : Api.device.online ? @tr("They go straight to {}.", Api.device.name) : @tr("They wait until {} is back.", Api.device.name); color: Theme.on-idle; wrap: word-wrap; overflow: clip; }
-                    }
-                    if !Room.narrow: VerticalLayout { alignment: center; Btn { height: 48px; border-radius: 24px; text: @tr("Choose files"); fill: Theme.on-idle; ink: Theme.idle; clicked => { Api.pick-files(""); } } }
-                    if !Room.narrow: VerticalLayout { alignment: center; Btn { height: 48px; border-radius: 24px; text: @tr("Choose folder"); fill: Theme.on-idle.with-alpha(0.12); ink: Theme.on-idle; clicked => { Api.pick-folder(); } } }
-                }
-            }
-            // In a narrow window the names of the devices have a line of their own, or they would be cut off.
-            if Api.online > 0: VerticalLayout {
-                spacing: 8px;
+            VerticalLayout {
+                spacing: 10px;
                 vertical-stretch: 0;
-                if Room.narrow: Btn { icon: @image-url("icons/search.svg"); text: @tr("Find on all devices"); fill: Theme.here; ink: Theme.on-here; clicked => { Api.browse(""); } }
-                if Room.narrow: Txt { text: @tr("Look through"); color: Theme.muted; }
-                // There may be more of them than fit.
-                chips := Flickable {
-                    height: 40px;
-                    content-width: max(self.width, those.preferred-width);
-                    content-height: self.height;
-                    those := HorizontalLayout {
-                        y: 0;
-                        height: 40px;
-                        spacing: 8px;
-                        alignment: start;
-                        if !Room.narrow: Btn { icon: @image-url("icons/search.svg"); text: @tr("Find on all devices"); fill: Theme.here; ink: Theme.on-here; clicked => { Api.browse(""); } came => { chips.content-x = Seen.into(chips.content-x, self.absolute-position.x, self.width, chips.absolute-position.x, chips.width, chips.content-width); } }
-                        if !Room.narrow: VerticalLayout { alignment: center; padding-left: 8px; Txt { text: @tr("Look through"); color: Theme.muted; } }
-                        for d in Api.devices: Rectangle {
-                            width: d.online ? b.preferred-width : 0px;
-                            height: d.online ? 40px : 0px;
-                            visible: d.online;
-                            b := Btn { text: d.name; says: @tr("Look through") + ", " + d.name; clicked => { Api.browse(d.id); } came => { chips.content-x = Seen.into(chips.content-x, self.absolute-position.x, self.width, chips.absolute-position.x, chips.width, chips.content-width); } }
-                        }
-                    }
+                for d in Api.devices: FilesRow { d: d; }
+                if Api.online > 0: HorizontalLayout {
+                    alignment: start;
+                    Btn { height: 48px; border-radius: 24px; icon: @image-url("icons/search.svg"); text: @tr("Find on all devices"); fill: Theme.here; ink: Theme.on-here; clicked => { Api.browse(""); } }
                 }
             }
             if Api.photos.length > 0 || Api.keeps.length > 0: VerticalLayout {
@@ -3942,6 +3933,7 @@ export component MainWindow inherits Window {
     // Whoever holds a cover gets all that the pointer does. If that comes here, its card is gone.
     if Air.held: TouchArea { changed has-hover => { if (self.has-hover) { Air.held = false; } } }
     if Air.carried: Carried { }
+    if Air.files: Bringing { }
 
     // Not over what is being written.
     Toast {
