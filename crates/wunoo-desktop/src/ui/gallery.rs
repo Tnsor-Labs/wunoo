@@ -375,6 +375,7 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
     let (many, wrong) = (all.len(), Rc::new(RefCell::new(None)));
     let (weak, dir, failed) = (w.win.as_weak(), dir.to_owned(), wrong.clone());
     let (mut left, mut step) = (all.into_iter().peekable(), 0);
+    let stays = std::env::var_os("WUNOO_STAYS").is_some();
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(40), move || {
         let (Some(w), Some((name, size, dark, scene))) = (weak.upgrade(), left.peek()) else {
@@ -462,6 +463,15 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                 w.window().dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(true));
                 w.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
                 w.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+            }
+            // It stays like that, and tells which device files are dropped on. See scripts/windows-drop-try.ps1.
+            _ if stays && step == 10 + later(scene.0) => {
+                while let Ok(i) = rx.try_recv() {
+                    if let Input::Ui(Action::SendPaths { paths, to }) = i {
+                        println!("{} files for {}", paths.len(), to.as_deref().unwrap_or("nobody yet"));
+                    }
+                }
+                step -= 1;
             }
             // Until then it has laid itself out for the size.
             _ if step == 10 + later(scene.0) => {

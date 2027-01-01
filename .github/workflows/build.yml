@@ -288,6 +288,11 @@ jobs:
           exit $LASTEXITCODE
         shell: pwsh
         timeout-minutes: 6
+      # Another program drags files over it with the mouse, and drops them on a device.
+      - if: always()
+        run: scripts/windows-drop-try.ps1 target/debug/wunoo.exe
+        shell: pwsh
+        timeout-minutes: 4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: wunoo-windows-seen, path: seen, retention-days: 7 }
