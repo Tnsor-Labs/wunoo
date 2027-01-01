@@ -88,6 +88,8 @@ export class Wunoo {
   @Trace pastes: boolean = true;
   /** Cards take the colour of the cover. */
   @Trace covers: boolean = false;
+  /** The letters of the system are so large that little fits beside each other. */
+  @Trace large: boolean = false;
   @Trace calls: Call[] = [];
   /** What is looked at. */
   @Trace sight: Sight | null = null;
@@ -133,6 +135,11 @@ export class Wunoo {
   }
 
   // Its life
+
+  /** How large the letters are that somebody chose in the settings of the system. */
+  lettersAre(scale: number | undefined): void {
+    this.large = (scale ?? 1) >= 1.3;
+  }
 
   start(context: common.UIAbilityContext): void {
     this.context = context;

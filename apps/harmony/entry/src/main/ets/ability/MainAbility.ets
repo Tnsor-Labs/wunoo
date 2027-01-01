@@ -1,11 +1,16 @@
-import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { wunoo } from '../parts/Wunoo';
 
 export default class MainAbility extends UIAbility {
   onCreate(want: Want, _: AbilityConstant.LaunchParam): void {
     this.link(want);
+    wunoo.lettersAre(this.context.config.fontSizeScale);
     wunoo.start(this.context);
+  }
+
+  onConfigurationUpdate(now: Configuration): void {
+    wunoo.lettersAre(now.fontSizeScale);
   }
 
   onNewWant(want: Want, _: AbilityConstant.LaunchParam): void {

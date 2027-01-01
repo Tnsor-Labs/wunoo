@@ -198,7 +198,7 @@ export struct SightView {
 
   @Builder
   oneKey(name: string, held: boolean, does: () => void) {
-    Text(name).fontFamily(FONT).fontSize(16).fontWeight(FontWeight.Medium).fontColor(held ? $r('app.color.on_there') : Color.White).textAlign(TextAlign.Center)
+    Text(name).fontFamily(FONT).fontSize(16).fontWeight(FontWeight.Medium).fontColor(held ? $r('app.color.on_there') : Color.White).textAlign(TextAlign.Center).maxLines(1)
       .constraintSize({ minWidth: 48 }).height(48).padding({ left: 12, right: 12 }).borderRadius(12).backgroundColor(held ? $r('app.color.there') : '#272C54')
       .onClick(() => does())
   }

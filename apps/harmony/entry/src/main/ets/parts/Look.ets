@@ -3,7 +3,7 @@
 
 export const FONT: string = 'Familjen';
 
-/** A word in a full round shape. */
+/** A word in a full round shape. With two lines it is higher, and nothing is cut. */
 @ComponentV2
 export struct Pill {
   @Param text: string = '';
@@ -15,11 +15,12 @@ export struct Pill {
   };
 
   build() {
-    Button({ type: ButtonType.Capsule, stateEffect: true }) {
-      Text(this.text).fontFamily(FONT).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.ink).maxLines(1)
-        .padding({ left: 20, right: 20 })
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Text(this.text).fontFamily(FONT).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.ink).maxLines(2)
+        .textAlign(TextAlign.Center).padding({ left: 20, right: 20, top: 8, bottom: 8 })
     }
-    .height(48)
+    .constraintSize({ minHeight: 48 })
+    .borderRadius(24)
     .width(this.wide ? '100%' : 'auto')
     .backgroundColor(this.fill)
     .enabled(this.can)

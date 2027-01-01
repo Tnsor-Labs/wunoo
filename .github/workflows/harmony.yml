@@ -35,12 +35,21 @@ jobs:
         with: { version: "6.1", fixup-path: true }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
-      # What builds apps for it. Huawei has it in a place of its own, for everybody.
-      - run: |
+      # What builds apps for it. Huawei has it in a place of its own, for everybody, which does not always answer:
+      # so it is kept, and asked for more than once.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: hvigor
+        with: { path: ~/hvigor, key: hvigor-5 }
+      - if: steps.hvigor.outputs.cache-hit != 'true'
+        run: |
           mkdir -p ~/hvigor && cd ~/hvigor
           echo "@ohos:registry=https://repo.harmonyos.com/npm/" > .npmrc
-          npm install --no-fund --no-audit "@ohos/hvigor@5" "@ohos/hvigor-ohos-plugin@5"
-          echo "HVIGOR_PATH=$PWD" >> "$GITHUB_ENV"
+          for wait in 30 60 120 0; do
+              npm install --no-fund --no-audit "@ohos/hvigor@5" "@ohos/hvigor-ohos-plugin@5" && exit
+              sleep $wait
+          done
+          exit 1
+      - run: echo "HVIGOR_PATH=$HOME/hvigor" >> "$GITHUB_ENV"
       - run: rustup toolchain install "$RUST" --profile minimal --target aarch64-unknown-linux-ohos && rustup default "$RUST"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { cache-on-failure: true }

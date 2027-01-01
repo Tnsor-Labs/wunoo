@@ -14,7 +14,7 @@ function big() {
   .fontSize(22)
   .fontWeight(FontWeight.Bold)
   .fontColor($r('app.color.ink'))
-  .maxLines(1)
+  .maxLines(2)
   .textOverflow({ overflow: TextOverflow.Ellipsis })
 }
 
@@ -81,6 +81,21 @@ struct DeviceCard {
   }
 
   @Builder
+  ways() {
+    if (this.here) {
+      // The rest of what can be done with it.
+      Round({ icon: this.more ? $r('app.media.collapse') : $r('app.media.expand'), label: say("More for {}", this.device.name), ink: this.ink, does: () => {
+        this.more = !this.more;
+      } })
+      Round({ icon: $r('app.media.see'), label: say("See the screen of {}", this.device.name), ink: this.ink, does: () => this.w.look(this.device.id, false) })
+    }
+    // What is sent to one that is not here goes once it is.
+    Round({ icon: $r('app.media.up'), label: say("Send files to {}", this.device.name), ink: this.ink, does: () => {
+      this.w.sendFiles(this.device);
+    } })
+  }
+
+  @Builder
   playing(p: Player) {
     Row({ space: 14 }) {
       if (p.art !== null) {
@@ -88,9 +103,9 @@ struct DeviceCard {
       }
       Column({ space: 2 }) {
         Text(p.title === '' ? p.app : p.title).plain().fontWeight(FontWeight.Medium).fontColor(this.ink)
-          .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .maxLines(this.w.large ? 4 : 2).textOverflow({ overflow: TextOverflow.Ellipsis })
         Text([p.artist, p.app].filter(t => t !== '').join(', ')).small().fontColor(this.ink)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .maxLines(this.w.large ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
@@ -132,19 +147,20 @@ struct DeviceCard {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
 
-        if (this.here) {
-          // The rest of what can be done with it.
-          Round({ icon: this.more ? $r('app.media.collapse') : $r('app.media.expand'), label: say("More for {}", this.device.name), ink: this.ink, does: () => {
-            this.more = !this.more;
-          } })
-          Round({ icon: $r('app.media.see'), label: say("See the screen of {}", this.device.name), ink: this.ink, does: () => this.w.look(this.device.id, false) })
+        if (!this.w.large) {
+          this.ways()
         }
-        // What is sent to one that is not here goes once it is.
-        Round({ icon: $r('app.media.up'), label: say("Send files to {}", this.device.name), ink: this.ink, does: () => {
-          this.w.sendFiles(this.device);
-        } })
       }
       .width('100%')
+
+      // A name in large letters needs all of the width.
+      if (this.w.large) {
+        Row({ space: 12 }) {
+          this.ways()
+        }
+        .justifyContent(FlexAlign.Start)
+        .width('100%')
+      }
 
       if (this.more && this.here) {
         Row({ space: 8 }) {
@@ -177,31 +193,56 @@ struct CallCard {
   @Param @Require call: Call;
   @Local w: Wunoo = wunoo;
 
+  @Builder
+  answer() {
+    Pill({ text: say("Answer there"), fill: $r('app.color.on_there'), ink: $r('app.color.there'), wide: true, does: () => {
+      this.w.trySend(this.call.peer, { t: 'call_answer' });
+    } })
+  }
+
+  @Builder
+  silence() {
+    Round({ icon: $r('app.media.silence'), label: say("Silence"), ink: $r('app.color.on_there'), does: () => {
+      this.w.trySend(this.call.peer, { t: 'call_silence' });
+    } })
+  }
+
+  @Builder
+  end() {
+    Pill({ text: this.call.rings ? say("Decline") : say("Hang up"), fill: '#242A1C00', ink: $r('app.color.on_there'), wide: true, does: () => {
+      this.w.trySend(this.call.peer, { t: 'call_end' });
+    } })
+  }
+
   build() {
     Column({ space: 12 }) {
       Text(this.call.rings ? say("{} is calling", this.call.who) : this.call.who).big().fontColor($r('app.color.on_there'))
       Text(this.call.app === '' ? say("On {}", this.w.nameOf(this.call.peer)) : say("{} on {}", this.call.app, this.w.nameOf(this.call.peer))).small().fontColor($r('app.color.on_there'))
-      Row({ space: 8 }) {
+      if (this.w.large) {
         if (this.call.rings) {
+          this.answer()
+        }
+        this.end()
+        if (this.call.rings) {
+          this.silence()
+        }
+      } else {
+        Row({ space: 8 }) {
+          if (this.call.rings) {
+            Row() {
+              this.answer()
+            }
+            .layoutWeight(1)
+
+            this.silence()
+          }
           Row() {
-            Pill({ text: say("Answer there"), fill: $r('app.color.on_there'), ink: $r('app.color.there'), wide: true, does: () => {
-              this.w.trySend(this.call.peer, { t: 'call_answer' });
-            } })
+            this.end()
           }
           .layoutWeight(1)
-
-          Round({ icon: $r('app.media.silence'), label: say("Silence"), ink: $r('app.color.on_there'), does: () => {
-            this.w.trySend(this.call.peer, { t: 'call_silence' });
-          } })
         }
-        Row() {
-          Pill({ text: this.call.rings ? say("Decline") : say("Hang up"), fill: '#242A1C00', ink: $r('app.color.on_there'), wide: true, does: () => {
-            this.w.trySend(this.call.peer, { t: 'call_end' });
-          } })
-        }
-        .layoutWeight(1)
+        .width('100%')
       }
-      .width('100%')
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
@@ -242,7 +283,9 @@ struct NowPage {
         // The system asks nobody if somebody presses this one.
         Row({ space: 8 }) {
           PasteButton({ text: PasteDescription.PASTE, buttonType: ButtonType.Capsule })
-            .fontColor($r('app.color.here')).backgroundColor($r('app.color.on_here')).height(48)
+            .fontColor($r('app.color.here')).backgroundColor($r('app.color.on_here'))
+            // If its word were cut, the system would no longer let it paste.
+            .padding({ left: 20, right: 20, top: 14, bottom: 14 })
             .onClick(async (_: ClickEvent, result: PasteButtonOnClickResult) => {
               if (result !== PasteButtonOnClickResult.SUCCESS) {
                 return;
@@ -315,7 +358,7 @@ struct Face {
     if (this.chat.news.icon !== null) {
       Image(`data:image/png;base64,${this.chat.news.icon}`).width(this.side).height(this.side).borderRadius(this.side / 2).objectFit(ImageFit.Cover)
     } else {
-      Text(this.chat.news.title.substring(0, 1).toUpperCase()).big().fontColor($r('app.color.on_there')).textAlign(TextAlign.Center)
+      Text(this.chat.news.title.substring(0, 1).toUpperCase()).big().maxFontScale(1.3).fontColor($r('app.color.on_there')).textAlign(TextAlign.Center)
         .width(this.side).height(this.side).borderRadius(this.side / 2).backgroundColor($r('app.color.there'))
     }
   }
@@ -365,8 +408,8 @@ struct ChatView {
         }
         Face({ chat: this.chat, side: 40 })
         Column() {
-          Text(this.chat.news.title).plain().fontWeight(FontWeight.Medium).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(say("{} on {}", this.chat.news.app, this.w.nameOf(this.chat.peer))).small().maxLines(1)
+          Text(this.chat.news.title).plain().fontWeight(FontWeight.Medium).maxLines(this.w.large ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(say("{} on {}", this.chat.news.app, this.w.nameOf(this.chat.peer))).small().maxLines(this.w.large ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
@@ -428,7 +471,7 @@ struct MessagesPage {
   @Builder
   note(title: string, text: string, does: string, on: boolean) {
     Column({ space: 10 }) {
-      Text(title).big()
+      Text(title).big().maxLines(4).textAlign(TextAlign.Center)
       Text(text).plain().fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
       Pill({ text: does, fill: on ? $r('app.color.here') : $r('app.color.raised'), ink: on ? $r('app.color.on_here') : $r('app.color.ink'), does: () => this.w.setNews(on) })
     }
@@ -446,7 +489,7 @@ struct MessagesPage {
           Row({ space: 14 }) {
             Face({ chat: c })
             Column({ space: 2 }) {
-              Text(c.news.title).plain().fontWeight(FontWeight.Medium).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(c.news.title).plain().fontWeight(FontWeight.Medium).maxLines(this.w.large ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(c.lost !== '' ? say("Not sent") + ': ' + c.lost : c.last).small()
                 .fontColor(c.lost !== '' ? $r('app.color.danger') : c.fresh ? $r('app.color.ink') : $r('app.color.muted'))
                 .fontWeight(c.fresh ? FontWeight.Medium : FontWeight.Normal).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -532,13 +575,38 @@ struct TransferRow {
     }
   }
 
+  @Builder
+  save() {
+    Pill({ text: say("Save"), does: () => {
+      this.w.save(this.t);
+    } })
+  }
+
   build() {
+    Column({ space: 8 }) {
+      this.row()
+      if (this.w.large && this.saves) {
+        this.save()
+      }
+    }
+    .alignItems(HorizontalAlign.End)
+    .width('100%')
+    .padding({ top: 6, bottom: 6 })
+  }
+
+  /** It came from another device, and is here. */
+  private get saves(): boolean {
+    return this.t.state === 'done' && this.t.outgoing !== true;
+  }
+
+  @Builder
+  row() {
     Row({ space: 14 }) {
       Image(this.t.outgoing === true ? $r('app.media.up') : $r('app.media.down')).width(20).height(20)
         .fillColor(this.t.outgoing === true ? $r('app.color.on_there') : $r('app.color.on_here'))
         .padding(10).borderRadius(14).backgroundColor(this.t.outgoing === true ? $r('app.color.there') : $r('app.color.here'))
       Column({ space: 4 }) {
-        Text(this.t.title ?? '').plain().fontWeight(FontWeight.Medium).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(this.t.title ?? '').plain().fontWeight(FontWeight.Medium).maxLines(this.w.large ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.t.state === 'active') {
           Progress({ value: this.t.done ?? 0, total: Math.max(1, this.t.total ?? 1), type: ProgressType.Linear }).color($r('app.color.here_words'))
         }
@@ -549,14 +617,11 @@ struct TransferRow {
 
       if (!isOver(this.t)) {
         Round({ icon: $r('app.media.close'), label: say("Cancel"), does: () => this.w.cancel(this.t) })
-      } else if (this.t.state === 'done' && this.t.outgoing !== true) {
-        Pill({ text: say("Save"), does: () => {
-          this.w.save(this.t);
-        } })
+      } else if (this.saves && !this.w.large) {
+        this.save()
       }
     }
     .width('100%')
-    .padding({ top: 6, bottom: 6 })
   }
 }
 
@@ -581,15 +646,21 @@ struct FolderView {
       Row({ space: 8 }) {
         Round({ icon: $r('app.media.back'), label: this.folder.path === '' && this.folder.find === '' ? say("Back to files") : say("Up one folder"), does: () => this.w.up() })
         Text(this.folder.path === '' ? this.w.nameOf(this.folder.on) : this.folder.path.substring(this.folder.path.lastIndexOf('/') + 1)).big().layoutWeight(1)
-        Pill({ text: say("Done"), does: () => {
-          this.w.folder = null;
-        } })
+        if (this.w.large) {
+          Round({ icon: $r('app.media.close'), label: say("Done"), does: () => {
+            this.w.folder = null;
+          } })
+        } else {
+          Pill({ text: say("Done"), does: () => {
+            this.w.folder = null;
+          } })
+        }
       }
       .width('100%')
       .padding({ left: 8, right: 12, top: 8, bottom: 8 })
 
       Search({ value: $$this.find, placeholder: say("Find a file or folder") })
-        .height(48).margin({ left: 12, right: 12 }).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
+        .height(this.w.large ? 64 : 48).margin({ left: 12, right: 12 }).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
         .onSubmit(() => this.w.browse(this.folder.on, this.folder.path, this.find.trim()))
       if (this.folder.problem !== '') {
         this.note(this.folder.problem)
@@ -609,7 +680,7 @@ struct FolderView {
                     .fillColor(e.folder ? $r('app.color.on_there') : $r('app.color.ink')).backgroundColor(e.folder ? $r('app.color.there') : $r('app.color.surface'))
                 }
                 Column() {
-                  Text(this.shortOf(e)).plain().maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(this.shortOf(e)).plain().maxLines(this.w.large ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
                   if (!e.folder) {
                     Text(amount(e.size)).small()
                   }
@@ -713,15 +784,16 @@ struct FilesPage {
       }
       if (this.w.transfers.length === 0) {
         Column({ space: 8 }) {
-          Text(say("Nothing sent yet")).big()
+          Text(say("Nothing sent yet")).big().textAlign(TextAlign.Center)
           Text(say("Press the arrow on a device to send files to it. What it sends you is here.")).plain().fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
         }
         .padding(32)
         .justifyContent(FlexAlign.Center)
         .layoutWeight(1)
       } else {
-        Row() {
-          Text(say("Transfers")).big().layoutWeight(1)
+        // In some languages both do not fit beside each other.
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+          Text(say("Transfers")).big()
           Pill({ text: say("Clear finished"), does: () => this.w.clear() })
         }
         .width('100%')
@@ -755,6 +827,22 @@ struct DevicesPage {
     Text(title).fontFamily(FONT).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).margin({ top: 12 })
   }
 
+  @Builder
+  joins(d: Peer) {
+    Pill({ text: say("Pair"), fill: $r('app.color.here'), ink: $r('app.color.on_here'), can: !this.w.pairs, does: () => this.w.pair(d) })
+  }
+
+  @Builder
+  leaves(d: Peer) {
+    Pill({ text: this.sure === d.id ? say("From all your devices?") : say("Remove"), ink: $r('app.color.danger'), does: () => {
+      if (this.sure === d.id) {
+        this.w.unpair(d);
+      } else {
+        this.sure = d.id;
+      }
+    } })
+  }
+
   build() {
     Scroll() {
       Column({ space: 12 }) {
@@ -765,17 +853,27 @@ struct DevicesPage {
         if (this.w.nearby.length > 0) {
           this.part(say("On this network"))
           ForEach(this.w.nearby, (d: Peer) => {
-            Row({ space: 12 }) {
-              Image(kindIcon(d.kind)).width(24).height(24).fillColor($r('app.color.ink'))
-              Text(d.name).plain().layoutWeight(1)
-              Pill({ text: say("Pair"), fill: $r('app.color.here'), ink: $r('app.color.on_here'), can: !this.w.pairs, does: () => this.w.pair(d) })
+            Column({ space: 8 }) {
+              Row({ space: 12 }) {
+                Image(kindIcon(d.kind)).width(24).height(24).fillColor($r('app.color.ink'))
+                Text(d.name).plain().layoutWeight(1)
+                if (!this.w.large) {
+                  this.joins(d)
+                }
+              }
+              .width('100%')
+
+              if (this.w.large) {
+                this.joins(d)
+              }
             }
+            .alignItems(HorizontalAlign.End)
             .width('100%')
           }, (d: Peer) => d.id + d.name)
         }
         Text(say("Pairing with another computer? Enter its address or paste its link.")).plain().fontColor($r('app.color.muted'))
         TextInput({ text: $$this.typed, placeholder: '192.168.1.20, wunoo://…' })
-          .fontFamily(FONT).height(52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
+          .fontFamily(FONT).height(this.w.large ? 64 : 52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
           .onSubmit(() => this.w.pairWith(this.typed))
         Pill({ text: say("Connect"), can: this.typed.trim() !== '', wide: true, does: () => this.w.pairWith(this.typed) })
         if (this.w.link === '') {
@@ -794,28 +892,33 @@ struct DevicesPage {
         if (this.w.paired.length > 0) {
           this.part(say("Your devices"))
           ForEach(this.w.paired, (d: Peer) => {
-            Row({ space: 12 }) {
-              Image(kindIcon(d.kind)).width(24).height(24).fillColor($r('app.color.ink'))
-              Column() {
-                Text(d.name).plain().fontWeight(FontWeight.Medium)
-                Text(about(d)).small()
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-
-              Pill({ text: this.sure === d.id ? say("From all your devices?") : say("Remove"), ink: $r('app.color.danger'), does: () => {
-                if (this.sure === d.id) {
-                  this.w.unpair(d);
-                } else {
-                  this.sure = d.id;
+            Column({ space: 8 }) {
+              Row({ space: 12 }) {
+                Image(kindIcon(d.kind)).width(24).height(24).fillColor($r('app.color.ink'))
+                Column() {
+                  Text(d.name).plain().fontWeight(FontWeight.Medium)
+                  Text(about(d)).small()
                 }
-              } })
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+
+                if (!this.w.large && this.sure !== d.id) {
+                  this.leaves(d)
+                }
+              }
+              .width('100%')
+
+              // The question is long, and is not where one has just pressed.
+              if (this.w.large || this.sure === d.id) {
+                this.leaves(d)
+              }
             }
+            .alignItems(HorizontalAlign.End)
             .width('100%')
           }, (d: Peer) => d.id + d.name + d.status)
         }
         this.part(say("This device"))
-        TextInput({ text: this.w.name }).fontFamily(FONT).height(52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
+        TextInput({ text: this.w.name }).fontFamily(FONT).height(this.w.large ? 64 : 52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
           .accessibilityText(say("Name shown on your other devices"))
           .onChange((t: string) => this.w.rename(t))
         Row() {
@@ -857,6 +960,8 @@ struct Index {
     Column({ space: 4 }) {
       Image(icon).width(24).height(24).fillColor(this.page === at ? $r('app.color.here_words') : $r('app.color.muted'))
       Text(at === 1 && this.w.chats.fresh > 0 ? `${text} (${this.w.chats.fresh})` : text).fontFamily(FONT).fontSize(13).fontWeight(FontWeight.Medium).fontColor(this.page === at ? $r('app.color.here_words') : $r('app.color.muted'))
+        // Held for a moment, the system shows it large.
+        .maxLines(1).minFontSize(10).maxFontSize(13).maxFontScale(1.15)
     }
     .justifyContent(FlexAlign.Center)
     .width('100%')
