@@ -12,7 +12,7 @@ r=0
 # On a Mac that is slow today the simulator is not ready to be looked at in time. Then once more; what is found counts at once.
 for _ in 1 2; do
     r=0
-    xcodebuild test -project "$here/apps/ios/Heard/Heard.xcodeproj" -scheme Heard -destination "id=$id" \
+    xcodebuild test -project "$here/apps/ios/Heard/Heard.xcodeproj" -scheme Heard -only-testing:Heard/Heard -destination "id=$id" \
         -derivedDataPath "$here/target/ios/heard" > "$list.log" 2>&1 || r=$?
     grep -a '^heard: ' "$list.log" > "$list" || true
     [ $r != 0 ] && grep -aq 'failed to initialize for UI testing' "$list.log" || break

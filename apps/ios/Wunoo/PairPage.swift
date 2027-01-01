@@ -7,6 +7,7 @@ struct PairPage: View {
     @EnvironmentObject private var w: Wunoo
     @Environment(\.palette) private var p
     @Environment(\.horizontalSizeClass) private var wide
+    @Environment(\.verticalSizeClass) private var high
     @Environment(\.dynamicTypeSize) private var letters
     @State private var scans = false
     /// Its own code, for another one to scan.
@@ -19,20 +20,21 @@ struct PairPage: View {
 
     var body: some View {
         ScrollView {
-            // With very large letters there is no room beside it.
-            let two = wide == .regular && !letters.isAccessibilitySize
+            // With very large letters there is no room beside it. A phone on its side has room there, and none below.
+            let low = high == .compact
+            let two = (wide == .regular || low) && !letters.isAccessibilitySize
             VStack(alignment: .leading, spacing: 16) {
                 Text(another ? say("Pair another device") : say("Pair a device")).font(.display).accessibilityAddTraits(.isHeader)
                 if two {
                     HStack(alignment: .top, spacing: 32) {
                         VStack(alignment: .leading, spacing: 12) {
-                            OwnCode()
+                            OwnCode(side: low ? 200 : 320)
                             Text(say("Scan with your phone")).font(.heading).padding(.top, 8).accessibilityAddTraits(.isHeader)
                             Text(say("Open Wunoo on the phone and point it at this code. It joins all the devices you already have.")).foregroundStyle(p.muted)
                         }
-                        .padding(24).slab(p.surface, p.ink)
+                        .padding(low ? 16 : 24).slab(p.surface, p.ink)
                         VStack(alignment: .leading, spacing: 16) {
-                            lens(beside: true)
+                            lens(beside: true, high: low ? 140 : 240)
                             rest
                         }
                     }
@@ -42,7 +44,7 @@ struct PairPage: View {
                         OwnCode()
                         Button(say("Scan the code")) { scan() }.buttonStyle(PillStyle(fill: p.surface, ink: p.ink, wide: true))
                         news
-                    } else { lens(beside: false) }
+                    } else { lens(beside: false, high: 240) }
                     rest
                 }
             }
@@ -51,7 +53,7 @@ struct PairPage: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    @ViewBuilder private func lens(beside: Bool) -> some View {
+    @ViewBuilder private func lens(beside: Bool, high: CGFloat) -> some View {
         Text(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine)).foregroundStyle(p.muted)
         ZStack {
             RoundedRectangle(cornerRadius: 28, style: .continuous).fill(p.here)
@@ -64,7 +66,7 @@ struct PairPage: View {
                 .padding(16)
             }
         }
-        .frame(height: 240)
+        .frame(height: high)
         news
     }
 
@@ -113,6 +115,7 @@ struct PairPage: View {
 
 /// What another device scans to be paired with this one. It is good for ten minutes, and only while it is seen.
 private struct OwnCode: View {
+    var side: CGFloat = 320
     @EnvironmentObject private var w: Wunoo
     @Environment(\.scenePhase) private var phase
     @State private var dots: UIImage?
@@ -121,12 +124,12 @@ private struct OwnCode: View {
         ZStack {
             // Always dark on white, as many cameras read no other.
             RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.white)
-            if let dots { Image(uiImage: dots).interpolation(.none).resizable().scaledToFit().padding(28) } else {
+            if let dots { Image(uiImage: dots).interpolation(.none).resizable().scaledToFit().padding(side < 300 ? 18 : 28) } else {
                 // An empty field would look as if there were nothing to wait for. It is white in the dark, too.
                 ProgressView().controlSize(.large).tint(.black)
             }
         }
-        .aspectRatio(1, contentMode: .fit).frame(maxWidth: 320).frame(maxWidth: .infinity)
+        .aspectRatio(1, contentMode: .fit).frame(maxWidth: side).frame(maxWidth: .infinity)
         .accessibilityElement().accessibilityLabel(say("The code for the other phone")).accessibilityAddTraits(.isImage)
         .task(id: phase == .background) {
             guard phase != .background else { return dots = nil }

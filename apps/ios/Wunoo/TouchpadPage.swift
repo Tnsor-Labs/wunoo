@@ -5,6 +5,7 @@ struct TouchpadPage: View {
     @EnvironmentObject private var w: Wunoo
     @Environment(\.palette) private var p
     @Environment(\.dynamicTypeSize) private var letters
+    @Environment(\.verticalSizeClass) private var high
     @State private var slides = false
     @State private var typed = ""
     @FocusState private var types: Bool
@@ -19,16 +20,22 @@ struct TouchpadPage: View {
         }
     }
 
+    /// A phone on its side. What height there is, is for the fingers.
+    private var low: Bool { high == .compact && !letters.isAccessibilitySize }
+
     private func page(_ pc: Peer) -> some View {
-        VStack(spacing: 8) {
-            Picker("", selection: $slides) {
-                Text(say("Pointer")).tag(false)
-                Text(say("Slides")).tag(true)
-            }
-            .pickerStyle(.segmented)
-            if w.computers.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack { ForEach(w.computers) { c in Button(c.name) { w.choose(c) }.buttonStyle(PillStyle(fill: c.id == pc.id ? p.idle : p.surface, ink: c.id == pc.id ? p.onIdle : p.ink)) } }
+        let head = low ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 8))
+        return VStack(spacing: 8) {
+            head {
+                Picker("", selection: $slides) {
+                    Text(say("Pointer")).tag(false)
+                    Text(say("Slides")).tag(true)
+                }
+                .pickerStyle(.segmented).frame(maxWidth: low && w.computers.count > 1 ? 280 : .infinity)
+                if w.computers.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack { ForEach(w.computers) { c in Button(c.name) { w.choose(c) }.buttonStyle(PillStyle(fill: c.id == pc.id ? p.idle : p.surface, ink: c.id == pc.id ? p.onIdle : p.ink)) } }
+                    }
                 }
             }
             if slides { show(pc) } else { pad(pc) }
@@ -74,6 +81,18 @@ struct TouchpadPage: View {
     }
 
     @ViewBuilder private func show(_ pc: Peer) -> some View {
+        if low {
+            HStack(spacing: 8) {
+                next(pc)
+                VStack(spacing: 8) { others(pc) }.frame(maxWidth: 280)
+            }
+        } else {
+            next(pc)
+            others(pc)
+        }
+    }
+
+    private func next(_ pc: Peer) -> some View {
         Button { turn(.right, pc) } label: {
             VStack(spacing: 8) {
                 Image(systemName: "chevron.forward").font(.system(size: 44, weight: .semibold))
@@ -82,8 +101,12 @@ struct TouchpadPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(p.idle, in: RoundedRectangle(cornerRadius: 28, style: .continuous)).foregroundStyle(p.onIdle)
         }
         .buttonStyle(Gives())
+    }
+
+    @ViewBuilder private func others(_ pc: Peer) -> some View {
         Button(say("Slide before")) { turn(.left, pc) }.buttonStyle(PillStyle(fill: p.surface, ink: p.ink, wide: true))
-        HStack(spacing: 8) {
+        let row = low ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        row {
             Button(say("Start the show")) { w.send(.keyPress(key: .f5), pc.id) }.buttonStyle(PillStyle(fill: p.here, ink: p.onHere, wide: true))
             Button(say("End")) { w.send(.keyPress(key: .escape), pc.id) }.buttonStyle(PillStyle(fill: p.raised, ink: p.ink, wide: true))
         }

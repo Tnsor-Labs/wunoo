@@ -56,3 +56,32 @@ final class Heard: XCTestCase {
         print("heard: \(name): \(found) in all")
     }
 }
+
+/// Pictures of the pages with the device on its side, which nothing but a test can turn. SEEN is the folder they go to.
+final class Side: XCTestCase {
+    func testPages() throws {
+        let to = try XCTUnwrap(ProcessInfo.processInfo.environment["SEEN"])
+        let what = ProcessInfo.processInfo.environment["WHAT"] ?? "side"
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for page in ["now", "first", "chat", "touchpad", "files", "settings"] {
+            let app = XCUIApplication(bundleIdentifier: "app.wunoo")
+            app.launchEnvironment = ["WUNOO_PRETEND": page == "first" ? "first" : "1", "WUNOO_PAGE": page == "chat" ? "messages" : page]
+            if page == "chat" { app.launchEnvironment["WUNOO_CHAT"] = "1" }
+            app.launchArguments = ["-AppleLanguages", "(en)"]
+            app.launch()
+            _ = app.buttons.firstMatch.waitForExistence(timeout: 20)
+            // What moves when it opens is where it belongs by then.
+            Thread.sleep(forTimeInterval: 3)
+            func keep(_ name: String) throws {
+                try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(to)/\(what)-\(name).png"))
+            }
+            try keep(page)
+            if page == "touchpad" {
+                app.buttons["Slides"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 1)
+                try keep("slides")
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+}
