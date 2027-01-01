@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -174,9 +176,11 @@ class CallActivity : ComponentActivity() {
         }
         // One below the other, what ends the call would be out of sight there.
         val low = onItsSide
+        // On a small phone the buttons have to be in sight, too.
+        val short = LocalConfiguration.current.screenHeightDp < 700
         val who = @Composable { at: Modifier ->
             Column(at, Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
-                Face(call, ink, moves = talk != null && !here, side = if (low) 96.dp else 132.dp)
+                Face(call, ink, moves = talk != null && !here, side = if (low || short) 96.dp else 132.dp)
                 Spacer(Modifier.size(12.dp))
                 Txt(call.who, Modifier, Type.display.copy(textAlign = TextAlign.Center), ink, 2)
                 val time = call.since?.takeIf { !call.rings }?.let { time(clock - it) + "   " }.orEmpty()
@@ -220,8 +224,8 @@ class CallActivity : ComponentActivity() {
                 Box(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 16.dp), Alignment.Center) { side(Modifier) }
             }
         } else Column(page.verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
-            who(Modifier.padding(top = 40.dp))
-            does(Modifier.padding(top = 32.dp))
+            who(Modifier.padding(top = if (short) 12.dp else 40.dp))
+            does(Modifier.padding(top = if (short) 20.dp else 32.dp))
         }
     }
 
@@ -229,8 +233,10 @@ class CallActivity : ComponentActivity() {
     private fun Does(at: Modifier, icon: Int, label: String, ink: Color, inner: Color, on: Boolean = false, solid: Color? = null, act: () -> Unit) =
         Column(at, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
             Round(icon, label, if (on || solid != null) inner else ink, Modifier.size(64.dp), large = true, solid = solid ?: if (on) ink else null, onClick = act)
-            // With large letters one word is longer than its share.
-            Txt(label, style = Type.small.copy(textAlign = TextAlign.Center, hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph), color = ink, lines = 2)
+            // With the largest letters one word would be longer than its share, so these do not grow quite as much.
+            val part = minOf(1f, 1.35f / LocalDensity.current.fontScale)
+            val style = Type.small.copy(fontSize = Type.small.fontSize * part, lineHeight = Type.small.lineHeight * part)
+            Txt(label, style = style.copy(textAlign = TextAlign.Center, hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph), color = ink, lines = 2)
         }
 
     /** Rings go out from it while the call is on its way. */

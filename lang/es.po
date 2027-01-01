@@ -440,7 +440,7 @@ msgid "Up one folder"
 msgstr "Subir una carpeta"
 
 msgid "On all your devices"
-msgstr "En todos tus dispositivos"
+msgstr "En todas partes"
 
 msgid "On {}. Too much to show it all; get the folder for the rest."
 msgstr "En {}. Hay demasiado para mostrarlo todo; trae la carpeta para ver el resto."
@@ -1645,6 +1645,9 @@ msgstr "Trayendo {} de {}"
 msgid "Pair a phone first"
 msgstr "Empareja primero un teléfono"
 
+msgid "the other device"
+msgstr "otro dispositivo"
+
 msgid "No other device is reachable right now"
 msgstr "Ningún otro dispositivo está al alcance ahora mismo"
 
@@ -2384,7 +2387,7 @@ msgid "Allow the microphone there, and come back"
 msgstr "Permite allí el micrófono y vuelve"
 
 msgid "the other phone"
-msgstr "el otro teléfono"
+msgstr "otro teléfono"
 
 msgid "You are talking on this {}"
 msgstr "Estás hablando en este {}"
@@ -2518,7 +2521,7 @@ msgid "Paired"
 msgstr "Emparejado"
 
 msgid "Messages, calls and more need your OK"
-msgstr "Mensajes, llamadas y más necesitan tu permiso"
+msgstr "Mensajes, llamadas y más esperan tu OK"
 
 #: apps/android/app/src/main/java/app/wunoo/MicrophoneActivity.kt
 msgid "Lend this microphone to {}?"
@@ -2566,9 +2569,6 @@ msgid "{} no longer accepts a reply to that message"
 msgstr "{} ya no acepta respuesta a ese mensaje"
 
 #: apps/android/app/src/main/java/app/wunoo/ScreenActivity.kt
-msgid "the other device"
-msgstr "el otro dispositivo"
-
 msgid "The picture could not be kept"
 msgstr "No se pudo guardar la imagen"
 

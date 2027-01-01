@@ -296,7 +296,7 @@ private fun Everywhere(q: WunooState.Search, s: WunooState, modifier: Modifier) 
     Column(modifier.list()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Round(R.drawable.ic_back, say("Back to files"), p.ink) { Wunoo.browseUp() }
-            Txt(say("On all your devices"), Modifier.weight(1f).padding(start = 4.dp), Type.title, lines = 1)
+            Txt(say("On all your devices"), Modifier.weight(1f).padding(start = 4.dp), Type.title, lines = 1, fits = true)
             Pill(say("Done")) { Wunoo.stopBrowsing() }
         }
         Field(typed, say("Find a file or folder"), Modifier.fillMaxWidth().padding(top = 8.dp).focusRequester(field), onDone = { focus.clearFocus(); Wunoo.findEverywhere(typed) }) { typed = it }

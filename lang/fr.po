@@ -440,7 +440,7 @@ msgid "Up one folder"
 msgstr "Remonter d’un dossier"
 
 msgid "On all your devices"
-msgstr "Sur tous vos appareils"
+msgstr "Partout"
 
 msgid "On {}. Too much to show it all; get the folder for the rest."
 msgstr "Sur {}. Il y en a trop pour tout afficher ; récupérez le dossier pour voir le reste."
@@ -1645,6 +1645,9 @@ msgstr "Récupération de {} depuis {}"
 msgid "Pair a phone first"
 msgstr "Associez d’abord un téléphone"
 
+msgid "the other device"
+msgstr "l’autre appareil"
+
 msgid "No other device is reachable right now"
 msgstr "Aucun autre appareil n’est à portée pour le moment"
 
@@ -2566,9 +2569,6 @@ msgid "{} no longer accepts a reply to that message"
 msgstr "{} n’accepte plus de réponse à ce message"
 
 #: apps/android/app/src/main/java/app/wunoo/ScreenActivity.kt
-msgid "the other device"
-msgstr "l’autre appareil"
-
 msgid "The picture could not be kept"
 msgstr "Impossible de garder l’image"
 

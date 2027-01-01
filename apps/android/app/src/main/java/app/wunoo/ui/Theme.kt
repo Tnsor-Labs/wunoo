@@ -75,6 +75,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -329,7 +330,7 @@ fun Pill(
         else if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), ink)
         // One word is rather a little smaller than broken in two.
         val word = ' ' !in text
-        Txt(text, style = Type.strong, color = ink, lines = 1, fits = word && largeLetters, one = word)
+        Txt(text, style = Type.strong.copy(textAlign = TextAlign.Center), color = ink, lines = 1, fits = word && largeLetters, one = word)
     }
 }
 

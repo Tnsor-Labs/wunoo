@@ -1031,7 +1031,7 @@ impl App {
     }
 
     fn name_of(&self, id: &str) -> String {
-        self.peers.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or("the other device".into())
+        self.peers.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_else(|| say!("the other device"))
     }
 
     fn send(&self, id: &str, msg: Msg) -> Result<()> {

@@ -1,11 +1,13 @@
 #!/bin/sh
 # Pictures of the pages with made-up devices, on the emulator that runs, into the folder $2. $1 is the
 # APK for trying out (assembleDebug), as only that one has them. $3: only those whose names contain it.
-# HEARD is a folder for what a screen reader finds on each.
+# HEARD is a folder for what a screen reader finds on each. SPEAK is a language, such as pt-PT, whose
+# words may be longer.
 set -eu
 apk=$1 to=$2 only=${3:-}
 mkdir -p "$to"
 adb install -r -g "$apk" >/dev/null
+[ -z "${SPEAK:-}" ] || adb shell cmd locale set-app-locales app.wunoo --user 0 --locales "$SPEAK"
 adb shell settings put secure immersive_mode_confirmations confirmed
 # Another program there may not answer, and Android would say so on top of every page.
 adb shell settings put global hide_error_dialogs 1
