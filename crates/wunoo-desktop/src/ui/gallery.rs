@@ -15,12 +15,26 @@ type Fill = fn(&mut View);
 const SCENES: &[(&str, Page, bool, Fill)] = &[
     ("first", Page::Now, false, |v| {
         *v = View::default();
+        v.settings.name = "Desk".into();
+        v.pairing.link = Some("wunoo://pair/made-up-for-a-picture".into());
+        v.nearby = vec![device("n", "Kitchen tablet", "tablet")];
+        v.pairing.can_give = true;
+    }),
+    // One more, for somebody who has some already.
+    ("another", Page::Devices, false, |v| {
+        v.pairing.link = Some("wunoo://pair/made-up-for-a-picture".into());
+        v.nearby = vec![device("n", "Kitchen tablet", "tablet")];
+        v.pairing.can_give = true;
+    }),
+    // "Another computer" was pressed.
+    ("typed", Page::Devices, false, |v| {
         v.pairing.link = Some("wunoo://pair/made-up-for-a-picture".into());
         v.nearby = vec![device("n", "Kitchen tablet", "tablet")];
         v.pairing.can_give = true;
     }),
     ("give", Page::Now, false, |v| {
         *v = View::default();
+        v.settings.name = "Desk".into();
         v.pairing.link = Some("wunoo://pair/made-up-for-a-picture".into());
         let link = Some("http://192.168.1.20:47474/k3v9xq2m".into());
         v.pairing.give = Some(Give { link, more: true, says: say!("{}% is there", 42), part: 0.42 });
@@ -189,6 +203,23 @@ fn call_them(w: &MainWindow, rx: &mut UnboundedReceiver<Input>) -> Result<()> {
         }
     }
     bail!("nobody is called")
+}
+
+/// Whether all of that page fits in the window, so that one knows where its buttons are.
+fn typed(size: (f32, f32)) -> bool {
+    (1080. ..1440.).contains(&size.0) && size.1 >= 740.
+}
+
+/// What "Another computer" has brought has to be there, and its last button gives the link.
+fn copy_link(w: &MainWindow, rx: &mut UnboundedReceiver<Input>) -> Result<()> {
+    while rx.try_recv().is_ok() {}
+    for y in (470..640).step_by(20) {
+        press(w, (650., y as f32));
+        if std::iter::from_fn(|| rx.try_recv().ok()).any(|i| matches!(i, Input::Ui(Action::CopyLink))) {
+            return Ok(());
+        }
+    }
+    bail!("there is no link to copy")
 }
 
 /// Lets go of files there, and they have to go to that device.
@@ -439,6 +470,7 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     _ => PointerMoved { position: at(to.0, to.1) },
                 });
             }
+            5 if scene.0 == "typed" && typed(*size) => press(&w, (680., 452.)),
             5 if scene.0 == "person" && size.0 >= 960. => press(&w, (400., 236.)),
             5 | 12 if scene.0 == "parted" => {
                 if let Some((dots, last)) = parted(&w) {
@@ -488,6 +520,7 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     ("brought", _) => let_fall(&w, match size.0 as u32 { ..680 => None, 680..1440 => Some("t"), _ => Some("p") }),
                     ("brought-files", _) => let_fall(&w, Some("t")),
                     ("person", _) if size.0 >= 960. => call_them(&w, &mut rx),
+                    ("typed", _) if typed(*size) => copy_link(&w, &mut rx),
                     ("parted", _) => parted(&w).map_or(Ok(()), |(_, last)| part(&w, last, &mut rx)),
                     _ => Ok(()),
                 };

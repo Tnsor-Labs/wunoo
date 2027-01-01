@@ -647,11 +647,20 @@ msgstr "Identiques"
 msgid "They don't"
 msgstr "Différents"
 
+msgid "Code to scan"
+msgstr "Code à scanner"
+
 msgid "Get Wunoo on the phone"
 msgstr "Mettre Wunoo sur le téléphone"
 
+msgid "All your devices, together as one"
+msgstr "Tous vos appareils ne font qu’un"
+
 msgid "Scan with your phone"
 msgstr "Scannez avec votre téléphone"
+
+msgid "Go on with a video, answer a message, take a call or send a file on whichever of them is in front of you. They talk to each other directly, without a cloud."
+msgstr "Continuez une vidéo, répondez à un message, prenez un appel ou envoyez un fichier sur celui que vous avez devant vous. Ils se parlent directement, sans cloud."
 
 msgid "Open Wunoo on the phone and point it at this code. It joins all the devices you already have."
 msgstr "Ouvrez Wunoo sur le téléphone et visez ce code. Il rejoint tous les appareils que vous avez déjà."
@@ -673,6 +682,21 @@ msgstr "Sur ce réseau"
 
 msgid "Pair"
 msgstr "Associer"
+
+msgid "With your phone"
+msgstr "Avec votre téléphone"
+
+msgid "Open Wunoo on the phone"
+msgstr "Ouvrez Wunoo sur le téléphone"
+
+msgid "Get it"
+msgstr "Récupérer"
+
+msgid "Point it at the code"
+msgstr "Pointez-le vers le code"
+
+msgid "Another computer"
+msgstr "Un autre ordinateur"
 
 msgid "Pairing with another computer? Enter its address or paste its link."
 msgstr "Vous associez un autre ordinateur ? Saisissez son adresse ou collez son lien."
@@ -1043,6 +1067,12 @@ msgstr "Parler sur {}"
 msgid "Talk here"
 msgstr "Parler ici"
 
+msgid "Start"
+msgstr "Accueil"
+
+msgid "Settings"
+msgstr "Paramètres"
+
 msgid "Now"
 msgstr "Maintenant"
 
@@ -1057,9 +1087,6 @@ msgstr "Fichiers"
 
 msgid "Devices"
 msgstr "Appareils"
-
-msgid "Settings"
-msgstr "Paramètres"
 
 #: crates/wunoo-desktop/ui/screen.slint
 msgid "Camera of {}"
@@ -3038,9 +3065,6 @@ msgstr "Photos"
 
 msgid "Copied on {}. Any app that lets you choose a file has it, too."
 msgstr "Copié sur {}. Toute application qui vous laisse choisir un fichier l’a aussi."
-
-msgid "Get it"
-msgstr "Récupérer"
 
 msgid "Latest photos on {}"
 msgstr "Dernières photos sur {}"

@@ -647,11 +647,20 @@ msgstr "Coinciden"
 msgid "They don't"
 msgstr "No coinciden"
 
+msgid "Code to scan"
+msgstr "Código para escanear"
+
 msgid "Get Wunoo on the phone"
 msgstr "Poner Wunoo en el teléfono"
 
+msgid "All your devices, together as one"
+msgstr "Todos tus dispositivos, como uno solo"
+
 msgid "Scan with your phone"
 msgstr "Escanéalo con tu teléfono"
+
+msgid "Go on with a video, answer a message, take a call or send a file on whichever of them is in front of you. They talk to each other directly, without a cloud."
+msgstr "Sigue con un vídeo, responde a un mensaje, atiende una llamada o envía un archivo en el que tengas delante. Hablan entre ellos directamente, sin ninguna nube."
 
 msgid "Open Wunoo on the phone and point it at this code. It joins all the devices you already have."
 msgstr "Abre Wunoo en el teléfono y apúntalo a este código. Se une a todos los dispositivos que ya tienes."
@@ -673,6 +682,21 @@ msgstr "En esta red"
 
 msgid "Pair"
 msgstr "Emparejar"
+
+msgid "With your phone"
+msgstr "Con tu teléfono"
+
+msgid "Open Wunoo on the phone"
+msgstr "Abre Wunoo en el teléfono"
+
+msgid "Get it"
+msgstr "Traerlo"
+
+msgid "Point it at the code"
+msgstr "Apunta con él al código"
+
+msgid "Another computer"
+msgstr "Otro ordenador"
 
 msgid "Pairing with another computer? Enter its address or paste its link."
 msgstr "¿Emparejas otro ordenador? Escribe su dirección o pega su enlace."
@@ -1043,6 +1067,12 @@ msgstr "Hablar en {}"
 msgid "Talk here"
 msgstr "Hablar aquí"
 
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Settings"
+msgstr "Ajustes"
+
 msgid "Now"
 msgstr "Ahora"
 
@@ -1057,9 +1087,6 @@ msgstr "Archivos"
 
 msgid "Devices"
 msgstr "Dispositivos"
-
-msgid "Settings"
-msgstr "Ajustes"
 
 #: crates/wunoo-desktop/ui/screen.slint
 msgid "Camera of {}"
@@ -3038,9 +3065,6 @@ msgstr "Fotos"
 
 msgid "Copied on {}. Any app that lets you choose a file has it, too."
 msgstr "Copiado en {}. Cualquier aplicación que te deje elegir un archivo también lo tiene."
-
-msgid "Get it"
-msgstr "Traerlo"
 
 msgid "Latest photos on {}"
 msgstr "Últimas fotos en {}"

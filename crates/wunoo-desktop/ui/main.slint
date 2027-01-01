@@ -2464,10 +2464,32 @@ component BeDisplay inherits Btn {
     clicked => { if (Api.display-state == "shows") { Api.no-display(); } else { Api.be-display(); } }
 }
 
+// One of the things to do after each other.
+component Step inherits HorizontalLayout {
+    in property <int> n;
+    in property <string> text;
+    spacing: 12px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 32px; height: 40px;
+            Rectangle { width: 32px; height: 32px; border-radius: 16px; background: Theme.here; }
+            Txt { width: 100%; height: 100%; text: root.n; color: Theme.on-here; font-weight: 700; horizontal-alignment: center; }
+        }
+    }
+    VerticalLayout { alignment: center; horizontal-stretch: 1; Txt { text: root.text; font-weight: 600; wrap: word-wrap; overflow: clip; } }
+    VerticalLayout { alignment: center; @children }
+}
+
 component PairPanel inherits Rectangle {
     border-radius: 28px;
+    // There is no other device yet, and maybe nobody knows what this is.
+    in property <bool> first;
     // One below the other.
     property <bool> stacked: self.width < 640px;
+    property <length> side: stacked ? 212px : 264px;
+    // With an address or a link, for those who want that.
+    property <bool> typed;
     background: Theme.surface;
     border-width: Theme.rim;
     border-color: Theme.edge;
@@ -2493,41 +2515,55 @@ component PairPanel inherits Rectangle {
     // Beside each other, or one below the other where that does not fit.
     if Api.code == "": flick := Flickable {
         Follow { pane: flick.absolute-position; wide: flick.width; tall: flick.height; content: flick.content-height; moves <=> flick.content-y; }
-        content-height: max(self.height, root.stacked ? code.height + words.preferred-height : words.preferred-height);
-        code := VerticalLayout {
-            x: root.stacked ? (parent.width - self.width) / 2 : 0px;
-            y: 0;
-            width: 328px;
-            height: root.stacked ? 316px : parent.height;
-            padding-left: 32px;
-            padding-right: 32px;
-            padding-top: root.stacked ? 26px : 0px;
-            alignment: center;
-            Rectangle {
-                width: 264px; height: 264px;
-                border-radius: 20px;
-                background: #ffffff;
-                border-width: 1px;
-                border-color: Theme.line;
-                Image { width: 232px; height: 232px; source: Api.qr; image-rendering: pixelated; }
+        content-height: max(self.height, root.stacked ? root.side + 98px + words.preferred-height : words.preferred-height);
+        // This device is blue, here as everywhere.
+        code := Rectangle {
+            x: root.stacked ? 12px : 16px;
+            // It stays where it is when the words beside it move.
+            y: root.stacked ? 12px : 16px - flick.content-y;
+            width: root.stacked ? parent.width - 24px : 316px;
+            height: root.stacked ? root.side + 86px : flick.height - 32px;
+            border-radius: 20px;
+            background: Theme.here;
+            VerticalLayout {
+                alignment: center;
+                spacing: 16px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: root.side; height: root.side;
+                        border-radius: 20px;
+                        background: #ffffff;
+                        Image { width: root.side - 32px; height: root.side - 32px; source: Api.qr; image-rendering: pixelated; accessible-role: image; accessible-label: @tr("Code to scan"); }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 10px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    VerticalLayout { alignment: center; Icon { source: @image-url("icons/desktop.svg"); tint: Theme.on-here; width: 22px; height: 22px; } }
+                    Txt { text: Api.name; color: Theme.on-here; font-weight: 700; }
+                }
             }
         }
         words := VerticalLayout {
             // Two buttons beside each other, in all languages.
             property <bool> fits: self.width > 590px;
-            x: root.stacked ? 0px : code.width;
-            y: root.stacked ? code.height : 0px;
+            x: root.stacked ? 0px : code.width + 48px;
+            y: root.stacked ? code.height + 12px : 0px;
             width: parent.width - self.x;
-            height: root.stacked ? self.preferred-height : parent.height;
+            height: root.stacked ? self.preferred-height : max(flick.height, self.preferred-height);
             padding-left: root.stacked ? 24px : 0px;
             padding-right: root.stacked ? 24px : 32px;
-            padding-top: root.stacked ? 0px : 28px;
+            padding-top: root.stacked ? 20px : 28px;
             padding-bottom: root.stacked ? 24px : 28px;
             alignment: center;
             spacing: 12px;
-            Txt { text: Api.giving ? @tr("Get Wunoo on the phone") : @tr("Scan with your phone"); font-size: 26px; font-weight: 700; wrap: word-wrap; overflow: clip; }
+            Txt { text: Api.giving ? @tr("Get Wunoo on the phone") : root.first ? @tr("All your devices, together as one") : @tr("Scan with your phone"); font-size: 26px; font-weight: 700; wrap: word-wrap; overflow: clip; }
             Txt {
-                text: !Api.giving ? @tr("Open Wunoo on the phone and point it at this code. It joins all the devices you already have.")
+                text: !Api.giving && root.first ? @tr("Go on with a video, answer a message, take a call or send a file on whichever of them is in front of you. They talk to each other directly, without a cloud.")
+                    : !Api.giving ? @tr("Open Wunoo on the phone and point it at this code. It joins all the devices you already have.")
                     : Api.give-link == "" ? @tr("This computer is on no network now. Connect it to the one that the phone is on.")
                     : @tr("Scan this with the camera of an Android phone on the same network. It gets the app from this computer, without mobile data.");
                 color: Theme.muted; wrap: word-wrap; overflow: clip;
@@ -2546,21 +2582,40 @@ component PairPanel inherits Rectangle {
                 Btn { text: @tr("Back"); clicked => { Api.give-back(); } }
                 if Api.give-more: Btn { text: @tr("Try another way"); clicked => { Api.give-other(); } }
             }
-            if !Api.giving && Api.can-give: HorizontalLayout { alignment: start; Btn { text: @tr("Get Wunoo on the phone"); icon: @image-url("icons/phone.svg"); clicked => { Api.give-app(); } } }
-            if !Api.giving && Api.nearby.length > 0: Txt { text: @tr("On this network"); font-weight: 700; }
-            for d in Api.giving ? [] : Api.nearby: HorizontalLayout {
-                spacing: 10px;
-                Txt { text: d.name; horizontal-stretch: 1; }
-                Btn { text: @tr("Pair"); says: @tr("Pair") + ", " + d.name; clicked => { Api.pair-nearby(d.id); } }
+            if !Api.giving && Api.nearby.length > 0: VerticalLayout { padding-top: 10px; Txt { text: @tr("On this network"); font-weight: 700; } }
+            // The others are yellow.
+            for d in Api.giving ? [] : Api.nearby: Rectangle {
+                height: 60px;
+                border-radius: 20px;
+                background: Theme.there;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 10px;
+                    spacing: 12px;
+                    VerticalLayout { alignment: center; KindIcon { kind: d.kind; tint: Theme.on-there; width: 24px; height: 24px; } }
+                    Txt { text: d.name; color: Theme.on-there; font-weight: 700; horizontal-stretch: 1; }
+                    VerticalLayout { alignment: center; Btn { text: @tr("Pair"); says: @tr("Pair") + ", " + d.name; fill: Theme.on-there; ink: Theme.there; clicked => { Api.pair-nearby(d.id); } } }
+                }
             }
-            if !Api.giving: Txt { text: @tr("Pairing with another computer? Enter its address or paste its link."); color: Theme.muted; wrap: word-wrap; overflow: clip; }
+            if !Api.giving && root.first && Api.nearby.length > 0: VerticalLayout { padding-top: 10px; Txt { text: @tr("With your phone"); font-weight: 700; } }
+            if !Api.giving && root.first: Step { n: 1; text: Api.can-give ? @tr("Get Wunoo on the phone") : @tr("Open Wunoo on the phone"); if Api.can-give: Btn { text: @tr("Get it"); says: @tr("Get Wunoo on the phone"); fill: Theme.here; ink: Theme.on-here; clicked => { Api.give-app(); } } }
+            if !Api.giving && root.first: Step { n: 2; text: @tr("Point it at the code"); }
+            if !Api.giving && !root.first && Api.can-give: HorizontalLayout { alignment: start; Btn { text: @tr("Get Wunoo on the phone"); icon: @image-url("icons/phone.svg"); clicked => { Api.give-app(); } } }
             if !Api.giving: HorizontalLayout {
+                padding-top: 10px;
+                alignment: start;
+                spacing: 8px;
+                Btn { text: @tr("Another computer"); icon: @image-url("icons/laptop.svg"); clicked => { root.typed = !root.typed; } }
+                if words.fits && Api.can-be-display: BeDisplay { }
+            }
+            if !Api.giving && !words.fits && Api.can-be-display: HorizontalLayout { alignment: start; BeDisplay { } }
+            if !Api.giving && root.typed: Txt { text: @tr("Pairing with another computer? Enter its address or paste its link."); color: Theme.muted; wrap: word-wrap; overflow: clip; }
+            if !Api.giving && root.typed: HorizontalLayout {
                 spacing: 8px;
                 target := Field { placeholder: "192.168.1.20, wunoo://…"; accepted(t) => { Api.pair-text(t); } }
                 VerticalLayout { alignment: center; Btn { height: 44px; text: @tr("Connect"); enabled: target.text != ""; clicked => { Api.pair-text(target.text); } } }
             }
-            if !Api.giving: HorizontalLayout { alignment: start; spacing: 8px; Btn { text: @tr("Copy this computer's link"); clicked => { Api.copy-link(); } } if words.fits && Api.can-be-display: BeDisplay { } }
-            if !Api.giving && !words.fits && Api.can-be-display: HorizontalLayout { alignment: start; BeDisplay { } }
+            if !Api.giving && root.typed: HorizontalLayout { alignment: start; Btn { text: @tr("Copy this computer's link"); clicked => { Api.copy-link(); } } }
             if Api.pair-error != "": Txt { text: Api.pair-error; color: Theme.danger; wrap: word-wrap; overflow: clip; }
         }
     }
@@ -3895,6 +3950,9 @@ export component MainWindow inherits Window {
     callback barred();
     changed bar => { barred(); }
     property <Page> page: Api.page;
+    // The pages of other devices go with the last of them.
+    property <bool> alone: !Api.has-device;
+    changed alone => { if (alone && Api.page != Page.settings) { Api.go(Page.now); } }
     changed page => { if (page == Page.files) { Api.look-at-photos(); } if (page == Page.now) { typed.focus(); } }
     init => { fit(); typed.focus(); }
     changed width => { fit(); }
@@ -3926,7 +3984,11 @@ export component MainWindow inherits Window {
             padding: 4px;
             padding-left: 6px;
             padding-right: 6px;
-            for i in [
+            // The others have nothing to show until there is another device.
+            for i in !Api.has-device ? [
+                { icon: @image-url("icons/now.svg"), text: @tr("Start"), page: Page.now, badge: 0 },
+                { icon: @image-url("icons/settings.svg"), text: @tr("Settings"), page: Page.settings, badge: 0 },
+            ] : [
                 { icon: @image-url("icons/now.svg"), text: @tr("Now"), page: Page.now, badge: 0 },
                 { icon: @image-url("icons/message.svg"), text: @tr("Messages"), page: Page.messages, badge: Api.unread },
                 { icon: @image-url("icons/call.svg"), text: @tr("Calls"), page: Page.calls, badge: 0 },
@@ -3959,7 +4021,7 @@ export component MainWindow inherits Window {
             width: Room.narrow ? 0px : Room.slim ? 76px : 190px;
             // The page one is on. It goes along when that changes.
             Rectangle {
-                property <float> at: Api.place(Api.page);
+                property <float> at: Api.has-device || Api.page == Page.settings ? Api.place(Api.page) : 0;
                 animate at { duration: Theme.calm; easing: ease-out; }
                 // Four at the top, two at the bottom, and a gap between them.
                 property <length> low: menu.height - 2 * menu.step + 4px;
@@ -3973,12 +4035,12 @@ export component MainWindow inherits Window {
             }
             VerticalLayout {
                 spacing: 4px;
-                NavItem { tall: Room.slim; icon: @image-url("icons/now.svg"); text: @tr("Now"); page: Page.now; }
-                NavItem { tall: Room.slim; icon: @image-url("icons/message.svg"); text: @tr("Messages"); page: Page.messages; badge: Api.unread; }
-                NavItem { tall: Room.slim; icon: @image-url("icons/call.svg"); text: @tr("Calls"); page: Page.calls; }
-                NavItem { tall: Room.slim; icon: @image-url("icons/files.svg"); text: @tr("Files"); page: Page.files; badge: Api.active-transfers; }
+                NavItem { tall: Room.slim; icon: @image-url("icons/now.svg"); text: Api.has-device ? @tr("Now") : @tr("Start"); page: Page.now; }
+                if Api.has-device: NavItem { tall: Room.slim; icon: @image-url("icons/message.svg"); text: @tr("Messages"); page: Page.messages; badge: Api.unread; }
+                if Api.has-device: NavItem { tall: Room.slim; icon: @image-url("icons/call.svg"); text: @tr("Calls"); page: Page.calls; }
+                if Api.has-device: NavItem { tall: Room.slim; icon: @image-url("icons/files.svg"); text: @tr("Files"); page: Page.files; badge: Api.active-transfers; }
                 Rectangle { vertical-stretch: 1; min-height: 60px; if Api.has-device: WishBtn { y: 8px; small: Room.slim; } }
-                NavItem { tall: Room.slim; icon: @image-url("icons/devices.svg"); text: @tr("Devices"); page: Page.devices; }
+                if Api.has-device: NavItem { tall: Room.slim; icon: @image-url("icons/devices.svg"); text: @tr("Devices"); page: Page.devices; }
                 NavItem { tall: Room.slim; icon: @image-url("icons/settings.svg"); text: @tr("Settings"); page: Page.settings; }
             }
         }
@@ -4005,7 +4067,7 @@ export component MainWindow inherits Window {
                 if area.has-page && Api.has-device && Api.page == Page.files: Arrive { from-y: area.from; FilesPage { } }
                 if area.has-page && Api.has-device && Api.page == Page.devices: Arrive { from-y: area.from; DevicesPage { } }
                 // Until there is a device, every page is the pairing page.
-                if area.has-page && !Api.has-device && Api.page != Page.settings: Arrive { from-y: area.from; PairPanel { } }
+                if area.has-page && !Api.has-device && Api.page != Page.settings: Arrive { from-y: area.from; PairPanel { first: true; } }
                 if area.has-page && Api.page == Page.settings: Arrive { from-y: area.from; SettingsPage { } }
             }
             if area.bar > 0: CallCard { y: area.below + 100px * (area.bar - 1); grown: area.grown; room: area.height - area.below; }
