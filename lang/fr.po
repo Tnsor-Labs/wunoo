@@ -392,6 +392,18 @@ msgstr "Envoyer"
 msgid "{} does not allow replies from here"
 msgstr "{} ne permet pas de répondre d’ici"
 
+msgid "Call"
+msgstr "Appeler"
+
+msgid "Call {}"
+msgstr "Appeler {}"
+
+msgid "Calls on {} can be talked through this computer."
+msgstr "Les appels sur {} peuvent se faire par cet ordinateur."
+
+msgid "Text {}"
+msgstr "Écrire à {}"
+
 msgid "No phone yet"
 msgstr "Pas encore de téléphone"
 
@@ -413,35 +425,23 @@ msgstr "Paramètres du son"
 msgid "Bluetooth settings"
 msgstr "Paramètres Bluetooth"
 
-msgid "Calls on {} can be talked through this computer."
-msgstr "Les appels sur {} peuvent se faire par cet ordinateur."
-
 msgid "Name or phone number"
 msgstr "Nom ou numéro de téléphone"
-
-msgid "Call"
-msgstr "Appeler"
-
-msgid "Text {}"
-msgstr "Écrire à {}"
 
 msgid "Message"
 msgstr "Message"
 
-msgid "Call {}"
-msgstr "Appeler {}"
+msgid "No contact matches"
+msgstr "Aucun contact ne correspond"
 
 msgid "Call someone through {}"
 msgstr "Appelez quelqu’un avec {}"
 
-msgid "No contact matches"
-msgstr "Aucun contact ne correspond"
+msgid "You can still call the number you typed."
+msgstr "Vous pouvez quand même appeler le numéro tapé."
 
 msgid "Search its contacts, or type a number. The call rings on the phone; answer and hang up from either."
 msgstr "Cherchez dans ses contacts, ou tapez un numéro. L’appel sonne sur le téléphone ; répondez et raccrochez sur l’un ou l’autre."
-
-msgid "You can still call the number you typed."
-msgstr "Vous pouvez quand même appeler le numéro tapé."
 
 msgid "End the search"
 msgstr "Terminer la recherche"

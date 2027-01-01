@@ -51,6 +51,8 @@ const SCENES: &[(&str, Page, bool, Fill)] = &[
     ("seen", Page::Messages, false, |_| ()),
     ("seen-call", Page::Now, false, |v| v.call = Some(Call { here: true, ..call() })),
     ("calls", Page::Calls, false, |_| ()),
+    // Somebody is chosen. In a small window that is not to be seen.
+    ("person", Page::Calls, false, |_| ()),
     ("files", Page::Files, false, |_| ()),
     ("find", Page::Files, false, |v| {
         let one = |on: &str, name: &str, folder, detail: &str| FolderEntry {
@@ -169,6 +171,24 @@ fn brought(scene: &str, size: (f32, f32)) -> (f32, f32) {
         ..680 => (size.0 * 0.6, 200.),
         _ => (size.0 * 0.5, 145.),
     }
+}
+
+/// Presses "Call" beside the one who was chosen, and it has to be that one who is called.
+fn call_them(w: &MainWindow, rx: &mut UnboundedReceiver<Input>) -> Result<()> {
+    while rx.try_recv().is_ok() {}
+    let size = w.window().size().to_logical(w.window().scale_factor());
+    let left = 232. + if size.width >= 1440. { 420. } else { 320. } + 18.;
+    // As high as it is, and no more is pressed than once.
+    for y in (200..size.height as i32 - 90).step_by(20) {
+        press(w, ((left + size.width - 20.) / 2., y as f32));
+        if let Some(number) = std::iter::from_fn(|| rx.try_recv().ok()).find_map(|i| match i {
+            Input::Ui(Action::Dial { number }) => Some(number),
+            _ => None,
+        }) {
+            return if number == "+351 555 0101" { Ok(()) } else { Err(anyhow::anyhow!("{number} is called")) };
+        }
+    }
+    bail!("nobody is called")
 }
 
 /// Lets go of files there, and they have to go to that device.
@@ -418,6 +438,7 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     _ => PointerMoved { position: at(to.0, to.1) },
                 });
             }
+            5 if scene.0 == "person" && size.0 >= 960. => press(&w, (400., 236.)),
             5 | 12 if scene.0 == "parted" => {
                 if let Some((dots, last)) = parted(&w) {
                     press(&w, if step == 5 { dots } else { last });
@@ -456,6 +477,7 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     ("placed", Some((_, to))) => put_down(&w, to, &mut rx),
                     ("brought", _) => let_fall(&w, match size.0 as u32 { ..680 => None, 680..1440 => Some("t"), _ => Some("p") }),
                     ("brought-files", _) => let_fall(&w, Some("t")),
+                    ("person", _) if size.0 >= 960. => call_them(&w, &mut rx),
                     ("parted", _) => parted(&w).map_or(Ok(()), |(_, last)| part(&w, last, &mut rx)),
                     _ => Ok(()),
                 };

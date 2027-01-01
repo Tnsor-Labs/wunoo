@@ -1977,16 +1977,81 @@ component MessagesPage inherits Rectangle {
     }
 }
 
+// Somebody one chose from the contacts of a phone: to call, and to text.
+component OnePerson inherits Rectangle {
+    in property <string> name;
+    in property <string> number;
+    in property <image> photo;
+    in property <bool> has-photo;
+    // A text never follows to somebody else.
+    changed number => { body.clear(); }
+    changed name => { body.clear(); }
+    function send() {
+        if (body.text == "" || !Api.phone.online) { return; }
+        Api.sms(root.number, body.text);
+        body.clear();
+    }
+    VerticalLayout {
+        y: 0;
+        height: parent.height - foot.height - 16px;
+        padding: 20px;
+        alignment: center;
+        spacing: 6px;
+        HorizontalLayout { alignment: center; Avatar { size: 96px; round: true; has-icon: root.has-photo; icon: root.photo; letter: root.name; } }
+        Rectangle { height: 6px; }
+        Txt { text: root.name; font-size: Theme.title; font-weight: 700; horizontal-alignment: center; }
+        Txt { text: root.number; color: Theme.muted; horizontal-alignment: center; }
+        Rectangle { height: 8px; }
+        HorizontalLayout { alignment: center; Btn { height: 48px; border-radius: 24px; icon: @image-url("icons/call.svg"); text: @tr("Call"); says: @tr("Call {}", root.name); fill: Theme.there; ink: Theme.on-there; enabled: Api.phone.online; clicked => { Api.dial(root.number); } } }
+        if Api.calls-need == "": Rectangle { height: 8px; }
+        if Api.calls-need == "": Txt { text: @tr("Calls on {} can be talked through this computer.", Api.phone.name); color: Theme.muted; font-size: Theme.small; horizontal-alignment: center; wrap: word-wrap; overflow: clip; }
+    }
+    foot := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 16px;
+        width: min(parent.width - 32px, 620px);
+        height: body.preferred-height;
+        body := Writer {
+            width: 100%;
+            height: 100%;
+            button: self.text == "" ? 0px : 40px;
+            placeholder: @tr("Text {}", root.name);
+            accepted => { root.send(); }
+        }
+        if body.text != "": RoundBtn {
+            x: parent.width - self.width - 5px;
+            y: parent.height - self.height - 5px;
+            solid: true;
+            enabled: Api.phone.online;
+            icon: @image-url("icons/arrow_up.svg");
+            label: @tr("Send");
+            ink: Theme.here;
+            on-ink: white;
+            clicked => { root.send(); body.take-focus(); }
+        }
+    }
+}
+
 component CallsPage inherits Rectangle {
     property <string> texting;
     property <string> texting-name;
+    property <image> texting-photo;
+    property <bool> texting-has-photo;
+    // The people on the left, and whom one chose on the right.
+    property <bool> halves: !Room.slim;
+    function choose(c: ContactRow) {
+        root.texting-name = c.name;
+        root.texting-photo = c.photo;
+        root.texting-has-photo = c.has-photo;
+        root.texting = c.number;
+    }
     if !Api.has-phone: Empty { title: @tr("No phone yet"); hint: @tr("Pair a phone to call and text from this keyboard."); }
     // Pairing happens in the system's own settings, so look again now and then.
     init => { Api.check-calls(); }
     Timer { interval: 3s; running: Api.has-phone; triggered => { Api.check-calls(); } }
     if Api.has-phone: VerticalLayout {
         x: 0;
-        width: min(root.width, Room.row);
+        width: halves ? root.width : min(root.width, Room.row);
         spacing: 18px;
         if Api.calls-need != "": Rectangle {
             border-radius: 20px;
@@ -2005,67 +2070,106 @@ component CallsPage inherits Rectangle {
                 VerticalLayout { alignment: center; Btn { text: Api.calls-need-setup ? @tr("Set up") : Api.calls-need-phone ? @tr("Turn it on there") : Api.calls-need-sound ? @tr("Sound settings") : @tr("Bluetooth settings"); clicked => { Api.call-settings(); } } }
             }
         }
-        if Api.calls-need == "": Txt { text: @tr("Calls on {} can be talked through this computer.", Api.phone.name); color: Theme.muted; wrap: word-wrap; overflow: clip; }
-        if Api.phones.length > 1: HorizontalLayout {
-            alignment: start;
-            spacing: 8px;
-            for d in Api.phones: Choice {
-                text: d.name;
-                chosen: d.id == Api.phone.id;
-                enabled: d.online;
-                fill: d.id == Api.phone.id ? Theme.there : Theme.surface;
-                ink: d.id == Api.phone.id ? Theme.on-there : Theme.ink;
-                clicked => { Api.use-phone(d.id); }
-            }
-        }
+        if Api.calls-need == "" && !halves: Txt { text: @tr("Calls on {} can be talked through this computer.", Api.phone.name); color: Theme.muted; wrap: word-wrap; overflow: clip; }
         HorizontalLayout {
-            spacing: 10px;
-            query := Field {
-                placeholder: @tr("Name or phone number");
-                edited(t) => { Api.find-contacts(t); }
-                accepted(t) => { Api.find-contacts(t); }
-            }
-            VerticalLayout { alignment: center; Btn { height: 44px; text: @tr("Call"); fill: Theme.there; ink: Theme.on-there; enabled: query.text != "" && Api.phone.online; clicked => { Api.dial(query.text); } } }
-        }
-        if root.texting != "": Rectangle {
-            border-radius: 20px;
-            background: Theme.surface;
-            border-width: Theme.rim;
-            border-color: Theme.edge;
+            vertical-stretch: 1;
+            spacing: 18px;
             VerticalLayout {
-                padding: 18px;
-                spacing: 12px;
-                Txt { text: @tr("Text {}", root.texting-name); font-weight: 700; }
+                width: halves ? (Room.wide ? 420px : 320px) : parent.width;
+                spacing: 18px;
+                if Api.phones.length > 1: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    for d in Api.phones: Choice {
+                        text: d.name;
+                        chosen: d.id == Api.phone.id;
+                        enabled: d.online;
+                        fill: d.id == Api.phone.id ? Theme.there : Theme.surface;
+                        ink: d.id == Api.phone.id ? Theme.on-there : Theme.ink;
+                        clicked => { root.texting = ""; Api.use-phone(d.id); }
+                    }
+                }
                 HorizontalLayout {
                     spacing: 10px;
-                    body := Writer { placeholder: @tr("Message"); accepted(t) => { if (t != "") { Api.sms(root.texting, t); root.texting = ""; } } }
-                    VerticalLayout { alignment: center; Btn { height: 44px; text: @tr("Send"); fill: Theme.here; ink: Theme.on-here; enabled: body.text != ""; clicked => { Api.sms(root.texting, body.text); root.texting = ""; } } }
-                    VerticalLayout { alignment: center; Btn { height: 44px; text: @tr("Cancel"); clicked => { root.texting = ""; } } }
-                }
-            }
-        }
-        if Api.contacts.length > 0: people := ListView {
-            vertical-stretch: 1;
-            for c in Api.contacts: Rectangle {
-                height: 60px;
-                HorizontalLayout {
-                    spacing: 14px;
-                    VerticalLayout { alignment: center; Avatar { size: 44px; round: true; has-icon: c.has-photo; icon: c.photo; letter: c.name; } }
-                    VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 1;
-                        Txt { text: c.name; font-weight: 600; }
-                        Txt { text: c.label == "" ? c.number : c.number + "  " + c.label; font-size: Theme.small; color: Theme.muted; }
+                    query := Field {
+                        placeholder: @tr("Name or phone number");
+                        edited(t) => { Api.find-contacts(t); }
+                        accepted(t) => { Api.find-contacts(t); }
                     }
-                    VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/message.svg"); label: @tr("Text {}", c.name); came => { people.content-y = Seen.into(people.content-y, self.absolute-position.y, self.height, people.absolute-position.y, people.height, people.content-height); } ink: Theme.ink; filled: true; clicked => { root.texting = c.number; root.texting-name = c.name; } } }
-                    VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/call.svg"); label: @tr("Call {}", c.name); came => { people.content-y = Seen.into(people.content-y, self.absolute-position.y, self.height, people.absolute-position.y, people.height, people.content-height); } ink: Theme.ink; filled: true; clicked => { Api.dial(c.number); } } }
+                    VerticalLayout { alignment: center; Btn { height: 44px; text: @tr("Call"); fill: Theme.there; ink: Theme.on-there; enabled: query.text != "" && Api.phone.online; clicked => { Api.dial(query.text); } } }
+                }
+                if root.texting != "" && !halves: Rectangle {
+                    border-radius: 20px;
+                    background: Theme.surface;
+                    border-width: Theme.rim;
+                    border-color: Theme.edge;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 12px;
+                        Txt { text: @tr("Text {}", root.texting-name); font-weight: 700; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            body := Writer { placeholder: @tr("Message"); accepted(t) => { if (t != "") { Api.sms(root.texting, t); root.texting = ""; } } }
+                            VerticalLayout { alignment: center; Btn { height: 44px; text: @tr("Send"); fill: Theme.here; ink: Theme.on-here; enabled: body.text != ""; clicked => { Api.sms(root.texting, body.text); root.texting = ""; } } }
+                            VerticalLayout { alignment: center; Btn { height: 44px; text: @tr("Cancel"); clicked => { root.texting = ""; } } }
+                        }
+                    }
+                }
+                if Api.contacts.length > 0: people := ListView {
+                    vertical-stretch: 1;
+                    for c in Api.contacts: Rectangle {
+                        property <bool> chosen: halves && c.number == root.texting && c.name == root.texting-name;
+                        height: halves ? 64px : 60px;
+                        border-radius: 20px;
+                        border-width: chosen ? Theme.rim : 0px;
+                        border-color: Theme.edge;
+                        background: chosen ? Theme.lifted : halves && row.has-hover ? Theme.lifted.with-alpha(0.08) : transparent;
+                        accessible-role: list-item;
+                        accessible-label: c.name + ", " + c.number;
+                        accessible-item-selectable: halves;
+                        accessible-item-selected: chosen;
+                        accessible-action-default => { if (halves) { root.choose(c); } }
+                        row := TouchArea { enabled: halves; mouse-cursor: halves ? pointer : default; clicked => { root.choose(c); } }
+                        if halves: Reach { does => { root.choose(c); } came => { people.content-y = Seen.into(people.content-y, self.absolute-position.y, self.height, people.absolute-position.y, people.height, people.content-height); } }
+                        HorizontalLayout {
+                            padding-left: halves ? 10px : 0px;
+                            padding-right: halves ? 10px : 0px;
+                            spacing: 14px;
+                            VerticalLayout { alignment: center; Avatar { size: 44px; round: true; has-icon: c.has-photo; icon: c.photo; letter: c.name; } }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Txt { text: c.name; font-weight: 600; }
+                                Txt { text: c.label == "" ? c.number : c.number + "  " + c.label; font-size: Theme.small; color: Theme.muted; }
+                            }
+                            if !halves: VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/message.svg"); label: @tr("Text {}", c.name); came => { people.content-y = Seen.into(people.content-y, self.absolute-position.y, self.height, people.absolute-position.y, people.height, people.content-height); } ink: Theme.ink; filled: true; clicked => { root.choose(c); } } }
+                            VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/call.svg"); label: @tr("Call {}", c.name); came => { people.content-y = Seen.into(people.content-y, self.absolute-position.y, self.height, people.absolute-position.y, people.height, people.content-height); } ink: Theme.ink; filled: true; clicked => { Api.dial(c.number); } } }
+                        }
+                    }
+                }
+                if Api.contacts.length == 0: Empty {
+                    vertical-stretch: 1;
+                    title: query.text != "" ? @tr("No contact matches") : halves ? "" : @tr("Call someone through {}", Api.phone.name);
+                    hint: query.text != "" ? @tr("You can still call the number you typed.") : halves ? "" : @tr("Search its contacts, or type a number. The call rings on the phone; answer and hang up from either.");
                 }
             }
-        }
-        if Api.contacts.length == 0: Empty {
-            vertical-stretch: 1;
-            title: query.text == "" ? @tr("Call someone through {}", Api.phone.name) : @tr("No contact matches");
-            hint: query.text == "" ? @tr("Search its contacts, or type a number. The call rings on the phone; answer and hang up from either.") : @tr("You can still call the number you typed.");
+            if halves: Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 24px;
+                background: Theme.surface;
+                border-width: Theme.rim;
+                border-color: Theme.edge;
+                if root.texting == "": Empty {
+                    title: @tr("Call someone through {}", Api.phone.name);
+                    hint: @tr("Search its contacts, or type a number. The call rings on the phone; answer and hang up from either.");
+                }
+                if root.texting != "": OnePerson {
+                    name: root.texting-name;
+                    number: root.texting;
+                    photo: root.texting-photo;
+                    has-photo: root.texting-has-photo;
+                }
+            }
         }
     }
 }
