@@ -21,6 +21,8 @@
 	<key>NSBonjourServices</key><array><string>_wunoo._udp</string></array>
 	<key>NSCameraUsageDescription</key><string>To read the code that Wunoo shows on your other device.</string>
 	<key>NSFaceIDUsageDescription</key><string>To prove that it is you before one of your other devices is unlocked from here.</string>
+	<!-- What plays on another device, while a finger carries it from card to card. -->
+	<key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>app.wunoo.playing</string><key>UTTypeDescription</key><string>What plays</string><key>UTTypeConformsTo</key><array><string>public.data</string></array></dict></array>
 	<key>CFBundleURLTypes</key>
 	<array><dict>
 		<key>CFBundleURLName</key><string>app.wunoo</string>

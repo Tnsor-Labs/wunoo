@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Every device and what it plays, this one below, where the thumb is.
 struct NowPage: View {
@@ -80,6 +81,7 @@ private struct DeviceCard: View {
             if let player { Playing(on: device.id, player: player, at: w.there[device.id]?.at ?? .now, ink: ink, fill: fill).transition(.opacity) }
         }
         .padding(.vertical, 12).padding(.leading, 18).padding(.trailing, 12).slab(tint.map { AnyShapeStyle($0.fill) } ?? AnyShapeStyle(fill), ink)
+        .takes(device.isOnline ? device.id : nil, ink)
         .giving(when: $picks, to: device.id)
         .confirmationDialog(asks.map { "\($0.name) \(device.name)?" } ?? "", isPresented: Binding(get: { asks != nil }, set: { if !$0 { asks = nil } }), titleVisibility: .visible, presenting: asks) { a in
             Button(a.name, role: .destructive) { w.act(device.id, a) }
@@ -124,14 +126,28 @@ private struct Playing: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
-                if let art = player.art.flatMap(UIImage.init(data:)) {
-                    Image(uiImage: art).resizable().aspectRatio(contentMode: .fill).frame(width: art.size.width > art.size.height * 1.3 ? 100 : 60, height: 60)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).accessibilityHidden(true)
+                // Resting a finger on it takes it into the hand.
+                HStack(spacing: 14) {
+                    if let art = player.art.flatMap(UIImage.init(data:)) {
+                        Image(uiImage: art).resizable().aspectRatio(contentMode: .fill).frame(width: art.size.width > art.size.height * 1.3 ? 100 : 60, height: 60)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(player.title.isEmpty ? player.app : player.title).font(.strong).lineLimit(letters.isAccessibilitySize ? 5 : 2)
+                        Text([player.artist, player.app].filter { !$0.isEmpty }.joined(separator: ", ")).font(.little).lineLimit(letters.isAccessibilitySize ? 2 : 1)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(player.title.isEmpty ? player.app : player.title).font(.strong).lineLimit(letters.isAccessibilitySize ? 5 : 2)
-                    Text([player.artist, player.app].filter { !$0.isEmpty }.joined(separator: ", ")).font(.little).lineLimit(letters.isAccessibilitySize ? 2 : 1)
-                }
+                .contentShape(Rectangle())
+                .onDrag {
+                    w.held = (on, player)
+                    let p = NSItemProvider()
+                    // What is in it nobody needs: it never leaves this app.
+                    p.registerDataRepresentation(forTypeIdentifier: UTType.playing.identifier, visibility: .ownProcess) { done in
+                        done(Data(), nil)
+                        return nil
+                    }
+                    return p
+                } preview: { InHand(player: player) }
                 Spacer(minLength: 0)
                 Round(icon: player.playing ? "pause.fill" : "play.fill", label: player.playing ? say("Pause") : say("Play"), ink: fill, solid: ink) {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -156,14 +172,30 @@ private struct Playing: View {
                     }
                 }
             }
+            // Very large letters need all of the width.
+            if letters.isAccessibilitySize { here }
             HStack(spacing: 8) {
                 if player.canPrevious { Round(icon: "backward.end.fill", label: say("Previous"), ink: ink) { w.control(on, player, .previous) } }
-                Button(say("Continue here")) { w.continueHere(on, player) }.buttonStyle(PillStyle(fill: p.here, ink: p.onHere, wide: true))
+                if !letters.isAccessibilitySize { here }
+                let others = w.online.filter { $0.id != on }
+                if !others.isEmpty {
+                    Menu {
+                        ForEach(others) { d in Button { w.pass(on, player, to: d.id) } label: { Label(d.name, systemImage: kindIcon(d.kind)) } }
+                    } label: {
+                        Image(systemName: "arrow.right").font(.system(size: 19, weight: .semibold)).frame(width: 46, height: 46).contentShape(Circle())
+                            .overlay { if p.strong { Circle().strokeBorder(ink, lineWidth: 1).padding(2) } }
+                    }
+                    .accessibilityLabel(say("Continue on…"))
+                }
                 if player.canNext { Round(icon: "forward.end.fill", label: say("Next"), ink: ink) { w.control(on, player, .next) } }
             }
             if let loud = w.volumes[on] { Loud(percent: loud, ink: ink) { w.loud(on, $0) } }
         }
         .padding(.trailing, 6)
+    }
+
+    private var here: some View {
+        Button(say("Continue here")) { w.continueHere(on, player) }.buttonStyle(PillStyle(fill: p.here, ink: p.onHere, wide: true))
     }
 
     private func now(_ d: Date) -> Double {
@@ -246,6 +278,7 @@ private struct HereCard: View {
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in look() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in look() }
         .padding(.vertical, 12).padding(.horizontal, 18).padding(.bottom, 6).slab(p.here, p.onHere)
+        .takes(nil, here: true, p.onHere)
         .confirmationDialog(say("Send to…"), isPresented: Binding(get: { text != nil }, set: { if !$0 { text = nil } }), titleVisibility: .visible, presenting: text) { t in
             ForEach(w.online) { d in Button(d.name) { w.give(t, to: d) } }
         }
@@ -257,4 +290,64 @@ private struct HereCard: View {
         guard let t, !t.isEmpty else { return }
         if w.online.count == 1 { w.give(t, to: w.online[0]) } else { text = t }
     }
+}
+
+extension UTType {
+    static let playing = UTType(exportedAs: "app.wunoo.playing")
+}
+
+/// What is under the finger while somebody carries it to another device.
+private struct InHand: View {
+    let player: Player
+
+    var body: some View {
+        if let art = player.art.flatMap(UIImage.init(data:)) {
+            Image(uiImage: art).resizable().aspectRatio(contentMode: .fill).frame(width: art.size.width > art.size.height * 1.3 ? 150 : 90, height: 90)
+        } else {
+            Text(player.title.isEmpty ? player.app : player.title).font(.strong).lineLimit(2).frame(maxWidth: 240).padding(14)
+        }
+    }
+}
+
+/// A card that what plays elsewhere can be dropped on, and then it goes on there.
+private struct Takes: ViewModifier {
+    @EnvironmentObject private var w: Wunoo
+    let id: String?
+    let here: Bool
+    let ink: Color
+    @State private var over = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { if over { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(ink, lineWidth: 4).allowsHitTesting(false) } }
+            .onDrop(of: [UTType.playing], delegate: Drop(w: w, id: id, here: here, over: $over))
+    }
+
+    private struct Drop: DropDelegate {
+        let w: Wunoo
+        let id: String?
+        let here: Bool
+        @Binding var over: Bool
+
+        func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.playing]) && w.held != nil && (here || id != nil && id != w.held?.from) }
+        func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+        func dropExited(info: DropInfo) { withAnimation { over = false } }
+
+        func dropEntered(info: DropInfo) {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation { over = true }
+        }
+
+        func performDrop(info: DropInfo) -> Bool {
+            withAnimation { over = false }
+            guard let (from, player) = w.held else { return false }
+            w.held = nil
+            if let id { w.pass(from, player, to: id) } else { w.continueHere(from, player) }
+            return true
+        }
+    }
+}
+
+private extension View {
+    func takes(_ id: String?, here: Bool = false, _ ink: Color) -> some View { modifier(Takes(id: id, here: here, ink: ink)) }
 }

@@ -695,7 +695,8 @@ opens out of the cover. The movement never holds anything up: it is told of each
 
 One can also take the cover there oneself (`Grip` and `Carried` in `air.slint`, `Held` in `Flight.kt`). Every card that
 could take it shows an edge, and the one it is over says what happens if one lets go. Its flight begins in the hand
-then. Let go anywhere else, it goes back. On a phone a finger rests on it first, as the page scrolls otherwise.
+then. Let go anywhere else, it goes back. On a phone a finger rests on it first, as the page scrolls otherwise. On an
+iPhone that is the drag and drop of the system (`Takes` in `NowPage.swift`), which has a movement of its own.
 
 Files that are dragged over the window on a computer go the same way, to the card they are let go on. The window hears
 that they are there, but not where (winit does not say it), so as long as they are above it, it asks the system for

@@ -17,6 +17,26 @@ final class Heard: XCTestCase {
         XCTAssertEqual(nameless, 0, "something has no name")
     }
 
+    /// A finger takes what plays on one device to another, and it goes on there.
+    func testCarried() {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication(bundleIdentifier: "app.wunoo")
+        app.launchEnvironment = ["WUNOO_PRETEND": "1", "WUNOO_PAGE": "now", "WUNOO_COVER": "1"]
+        app.launchArguments = ["-AppleLanguages", "(en)"]
+        app.launch()
+        let plays = app.staticTexts["How a lighthouse lens is made"].firstMatch
+        XCTAssertTrue(plays.waitForExistence(timeout: 30), "nothing plays")
+        let there = app.staticTexts["Living room tablet"].firstMatch
+        let says = app.staticTexts.matching(NSPredicate(format: "label == %@", "Continuing How a lighthouse lens is made on Living room tablet")).firstMatch
+        // A slow computer does not always hold on to it.
+        for _ in 1...3 {
+            plays.press(forDuration: 1.5, thenDragTo: there, withVelocity: .slow, thenHoldForDuration: 1)
+            if says.waitForExistence(timeout: 8) { break }
+        }
+        print("heard: carried: \(says.exists ? "it goes on there" : "nothing happened")")
+        XCTAssertTrue(says.exists, "it did not go on there")
+    }
+
     private func look(_ page: String, _ dark: Bool) {
         let app = XCUIApplication(bundleIdentifier: "app.wunoo")
         app.launchEnvironment = ["WUNOO_PRETEND": page == "first" ? "first" : "1", "WUNOO_PAGE": page == "chat" ? "messages" : page]

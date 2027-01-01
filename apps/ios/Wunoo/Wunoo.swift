@@ -95,6 +95,12 @@ import UserNotifications
     private(set) var node: Node?
     private var starts = false
     private var near: Nearby?
+    /// What somebody has in the hand, to drop it on another device.
+    var held: (from: String, player: Player)?
+    /// What was asked for to be given on to another device, by the device that has it.
+    private var passing: [String: (to: String, at: Date)] = [:]
+    /// And what was given on, until that one says whether it plays.
+    private var passed: [String: (from: String, to: String, title: String)] = [:]
     private var rest: UIBackgroundTaskIdentifier = .invalid
     private let ringer = Ringer()
     /// Off the main thread, one after the other.
@@ -232,7 +238,12 @@ import UserNotifications
 
     // Saying something
 
-    @discardableResult func send(_ msg: Msg, _ to: String) -> Bool { node?.send(peer: to, msg: msg) == true }
+    @discardableResult func send(_ msg: Msg, _ to: String) -> Bool {
+        #if DEBUG
+        if Self.pretends, answers(msg, to) { return true }
+        #endif
+        return node?.send(peer: to, msg: msg) == true
+    }
 
     /// And says so if it cannot.
     @discardableResult func trySend(_ msg: Msg, _ to: String) -> Bool {
@@ -312,7 +323,36 @@ import UserNotifications
     // What plays
 
     func control(_ on: String, _ player: Player, _ action: MediaAction) { trySend(.mediaCommand(player: player.id, action: action), on) }
-    func continueHere(_ from: String, _ player: Player) { trySend(.handoffRequest(player: player.id), from) }
+    func continueHere(_ from: String, _ player: Player) {
+        passing[from] = nil
+        trySend(.handoffRequest(player: player.id), from)
+    }
+
+    /// What plays on one goes on on another, and neither of them is this one. They need not know each other.
+    func pass(_ from: String, _ player: Player, to: String) {
+        passing[from] = (to, Date())
+        if !trySend(.handoffRequest(player: player.id), from) { passing[from] = nil }
+    }
+
+    private func given(_ item: Handoff, _ peer: String) {
+        guard let way = passing.removeValue(forKey: peer), Date().timeIntervalSince(way.at) < 20 else { return received(item, peer) }
+        var item = item
+        item.from = nameOf(peer)
+        passed[item.id] = (peer, way.to, item.title)
+        if trySend(.handoff(item: item), way.to) { return }
+        passed[item.id] = nil
+        send(.handoffResult(id: item.id, ok: false, detail: say("{} is not reachable right now", nameOf(way.to))), peer)
+    }
+
+    private func opened(_ id: String, _ ok: Bool, _ detail: String, _ peer: String) {
+        let way = passed[id].flatMap { $0.to == peer ? $0 : nil }
+        if !ok { say(toast: detail.isEmpty ? say("{} could not open it", nameOf(peer)) : detail) }
+        guard let way else { return }
+        passed[id] = nil
+        if ok { say(toast: say("Continuing {} on {}", way.title, nameOf(peer)).replacingOccurrences(of: "  ", with: " ")) }
+        // Only now does the first one pause.
+        send(.handoffResult(id: id, ok: ok, detail: detail), way.from)
+    }
 
     func loud(_ on: String, _ percent: Int) {
         volumes[on] = percent
@@ -435,7 +475,7 @@ import UserNotifications
         case .disconnected(let peer):
             withAnimation { (there[peer], calls[peer]) = (nil, nil) }
             news.disconnected(peer)
-            (volumes[peer], abilities[peer]) = (nil, nil)
+            (volumes[peer], abilities[peer], passing[peer]) = (nil, nil, nil)
             if ringing == peer { stopRinging() }
             if offered?.peer == peer { offered = nil }
         case .pairCode(let peer, let name, let c):
@@ -485,9 +525,9 @@ import UserNotifications
         case .abilities(let list): abilities[peer] = Array(list.prefix(64))
         case .clipboard(let text): if takesClipboard { UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true]) }
         case .copied(let name, let kind, _, _, _, _, _): if takesClipboard { copied(peer, name, kind) }
-        case .handoff(let item): received(item, peer)
+        case .handoff(let item): given(item, peer)
         case .handoffRequest: send(.problem(text: say("Nothing is playing on {}", name)), peer)
-        case .handoffResult(_, let ok, let detail): if !ok { say(toast: detail.isEmpty ? say("{} could not open it", nameOf(peer)) : detail) }
+        case .handoffResult(let id, let ok, let detail): opened(id, ok, detail, peer)
         case .folder(let path, let find, let allowed, let entries, let more, let error):
             guard var f = folder, f.on == peer, f.path == path, f.find == find else { return }
             (f.entries, f.more) = (entries, more)
@@ -533,7 +573,9 @@ import UserNotifications
         case .call(let phase, let number, let name, let photo, _, let app):
             let who = !name.isEmpty ? name : !number.isEmpty ? number : say("Unknown number")
             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { calls[peer] = phase == .idle ? nil : Call(who: who, app: app, rings: phase == .ringing, photo: photo) }
-        case .problem(let text): say(toast: text)
+        case .problem(let text):
+            passing[peer] = nil
+            say(toast: text)
         default: break
         }
     }
@@ -613,6 +655,23 @@ extension Wunoo {
             guard let g = CGGradient(colorsSpace: nil, colors: of as CFArray, locations: nil) else { return }
             c.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 320, y: 180), options: [])
         }
+    }
+
+    /// What they would say when something goes from one of them to another.
+    private func answers(_ msg: Msg, _ from: String) -> Bool {
+        let back: Msg
+        switch msg {
+        case .handoffRequest:
+            let p = there[from]?.first
+            back = .handoff(item: Handoff(
+                id: "h", url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", title: p?.title ?? "", subtitle: "", positionMs: p?.positionMs,
+                durationMs: p?.durationMs, playing: true, from: "", waits: false, speed: nil
+            ))
+        case .handoff(let item): back = .handoffResult(id: item.id, ok: true, detail: "")
+        default: return false
+        }
+        Task { handle(back, from) }
+        return true
     }
 
     func pretend() {
