@@ -266,7 +266,15 @@ mod tests {
         });
         let is = s.TryGetMediaPropertiesAsync().unwrap().await.unwrap();
         assert_eq!((is.Artist().unwrap(), is.AlbumTitle().unwrap()), ("Marta".into(), "Spotify on Ana's phone".into()));
-        assert!(is.Thumbnail().is_ok(), "no cover");
+        // Now and then Windows has the title a moment before it has the cover.
+        let cover = || s.TryGetMediaPropertiesAsync()?.join()?.Thumbnail();
+        for _ in 0..50 {
+            if cover().is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(cover().is_ok(), "no cover: {:?}", cover().err());
         // Windows passes on the times on their own, and a little later. Now and then it misses the first ones.
         let ends = || s.GetTimelineProperties().unwrap().EndTime().unwrap().Duration;
         for _ in 0..100 {

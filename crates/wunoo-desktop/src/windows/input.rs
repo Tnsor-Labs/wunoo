@@ -355,7 +355,7 @@ mod tests {
 
     use windows::{
         Win32::UI::WindowsAndMessaging::{
-            CreateWindowExW, DestroyWindow, DispatchMessageW, ES_AUTOVSCROLL, ES_MULTILINE, GetWindowTextW, MSG, PM_REMOVE, PeekMessageW, SetForegroundWindow, TranslateMessage,
+            CreateWindowExW, DestroyWindow, DispatchMessageW, ES_AUTOVSCROLL, ES_MULTILINE, GetForegroundWindow, GetWindowTextW, MSG, PM_REMOVE, PeekMessageW, SetForegroundWindow, TranslateMessage,
             WINDOW_STYLE, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
         },
         core::w,
@@ -401,12 +401,19 @@ mod tests {
             GetCursorPos(&mut p).unwrap();
             assert_eq!((p.x, p.y), (151, 65));
 
-            // A click there brings it to the front.
+            // A click there brings it to the front. A program that begins at that moment may come before it,
+            // and what is typed then goes there, as with any keyboard. A click brings it back.
             let _ = SetForegroundWindow(field);
-            h.button(MouseButton::Left, true).unwrap();
-            h.button(MouseButton::Left, false).unwrap();
-            h.done().unwrap();
-            goes_on();
+            for _ in 0..3 {
+                h.button(MouseButton::Left, true).unwrap();
+                h.button(MouseButton::Left, false).unwrap();
+                h.done().unwrap();
+                goes_on();
+                if GetForegroundWindow() == field {
+                    break;
+                }
+            }
+            assert!(GetForegroundWindow() == field, "a click does not bring it to the front");
             let says = || {
                 let mut b = [0; 200];
                 let n = GetWindowTextW(field, &mut b) as usize;
