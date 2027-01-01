@@ -70,6 +70,8 @@ const SCENES: &[(&str, Page, bool, Fill)] = &[
     }),
     ("devices", Page::Devices, false, |_| ()),
     ("settings", Page::Settings, false, |_| ()),
+    // The bar beside it was pressed below its rod, and the rod then pulled up a little.
+    ("pulled", Page::Settings, false, |_| ()),
     ("wish", Page::Now, false, |_| ()),
     ("wishes", Page::Now, false, |_| ()),
     ("asks", Page::Now, false, |v| {
@@ -255,6 +257,17 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                 if scene.1 == Page::Messages {
                     api.invoke_select_chat("c1".into());
                 }
+            }
+            5..=8 if scene.0 == "pulled" => {
+                use slint::platform::{PointerEventButton::Left, WindowEvent::*};
+                let edge = if size.0 < 680. { 12. } else { 20. };
+                let at = |part: f32| slint::LogicalPosition::new(size.0 - edge - 5., size.1 * part);
+                w.window().dispatch_event(match step {
+                    5 => PointerMoved { position: at(0.7) },
+                    6 => PointerPressed { position: at(0.7), button: Left },
+                    7 => PointerMoved { position: at(0.5) },
+                    _ => PointerReleased { position: at(0.5), button: Left },
+                });
             }
             // One at a time, as a list only has what is in sight.
             _ if step > 8 && step <= 8 + keys(scene.0) => {

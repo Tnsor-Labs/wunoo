@@ -1,0 +1,78 @@
+import { Theme } from "theme.slint";
+
+// How far down one is, at the right of what can be moved. The toolkit has one, too, but in the dark nobody can see it,
+// and it is another one on every system.
+component Bar inherits Rectangle {
+    in property <length> seen;
+    in property <length> all;
+    in-out property <length> at;
+    callback moved;
+    property <length> more: all - seen;
+    property <length> rod: max(28px, (root.height - 8px) * root.seen / max(root.all, 1px));
+    property <length> way: max(1px, root.height - 8px - root.rod);
+    width: 14px;
+    visible: more > 0.5px;
+    function go(to: length) { root.at = max(-root.more, min(0px, to)); root.moved(); }
+    Rectangle {
+        x: parent.width - self.width - 3px;
+        y: 4px + root.way * max(0, min(1, -root.at / max(root.more, 1px)));
+        width: touch.has-hover || touch.pressed ? 7px : 3px;
+        height: root.rod;
+        border-radius: self.width / 2;
+        background: Theme.strong ? Theme.ink : Theme.muted.with-alpha(touch.pressed ? 1 : touch.has-hover ? 0.9 : 0.7);
+        animate width { duration: Theme.quick; easing: ease-out; }
+    }
+    touch := TouchArea {
+        property <length> from;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                // Beside the rod: it comes to the pointer first.
+                if (self.mouse-y < 4px - root.way * root.at / root.more || self.mouse-y > 4px + root.rod - root.way * root.at / root.more) {
+                    root.go(-(self.mouse-y - 4px - root.rod / 2) / root.way * root.more);
+                }
+                self.from = root.at;
+            }
+        }
+        moved => { if (self.pressed) { root.go(self.from - (self.mouse-y - self.pressed-y) / root.way * root.more); } }
+        scroll-event(e) => { if (e.delta-y == 0) { return reject; } root.go(root.at + e.delta-y); return accept; }
+    }
+}
+
+// What has more in it than there is room for.
+export component ScrollView {
+    out property <length> visible-width <=> flick.width;
+    out property <length> visible-height <=> flick.height;
+    in-out property <length> content-width <=> flick.content-width;
+    in-out property <length> content-height <=> flick.content-height;
+    in-out property <length> content-x <=> flick.content-x;
+    in-out property <length> content-y <=> flick.content-y;
+    callback scrolled <=> flick.flicked;
+    min-width: 50px;
+    min-height: 50px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    preferred-width: 100%;
+    preferred-height: 100%;
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        mouse-drag-pan-enabled: false;
+        @children
+    }
+    Bar {
+        x: parent.width - self.width;
+        y: 0;
+        height: parent.height;
+        seen: flick.height;
+        all: flick.content-height;
+        at <=> flick.content-y;
+        moved => { root.scrolled(); }
+    }
+}
+
+// Many things below each other, and only those are made that can be seen. The compiler knows it by its name.
+export component ListView inherits ScrollView {
+    @children
+    accessible-role: list;
+    accessible-orientation: Orientation.vertical;
+}

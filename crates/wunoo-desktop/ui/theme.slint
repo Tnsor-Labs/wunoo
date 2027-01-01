@@ -47,6 +47,9 @@ export global Theme {
     in property <bool> flat;
     // Somebody needs what is written, and where things end, to stand out more.
     in property <bool> strong;
+    // Then what has a place of its own has a line around it, and nothing that is written is half transparent.
+    out property <length> rim: strong ? 1px : 0px;
+    out property <float> faint: strong ? 1 : 0.85;
     property <Colours> now: dark ? night : day;
     out property <color> ground-here: now.ground-here;
     out property <color> ground-there: now.ground-there;
@@ -113,6 +116,8 @@ export global Room {
     out property <length> edge: narrow ? 12px : 20px;
     // A row is no longer than that. Otherwise nobody sees on a large screen whose button it is, far away from the name.
     out property <length> row: 880px;
+    // Of what is in a list. Its bar lies over what is at the end of it, if there is more than can be seen.
+    pure public function beside(visible: length, all: length, high: length) -> length { return all > high ? visible - 14px : visible; }
     // Of a sheet that would like to be so wide.
     pure public function sheet(wants: length) -> length { return min(wants, width - 24px); }
 }
@@ -229,7 +234,7 @@ export component Btn inherits Rectangle {
     min-width: 40px;
     horizontal-stretch: 0;
     border-radius: 12px;
-    border-width: Theme.strong ? 1px : 0px;
+    border-width: Theme.rim;
     border-color: root.ink;
     background: touch.pressed ? fill.darker(12%) : touch.has-hover && enabled ? fill.darker(5%) : fill;
     animate background { duration: Theme.quick; }
@@ -491,7 +496,7 @@ export component RoundBtn inherits Rectangle {
     width: large ? 52px : 40px;
     height: self.width;
     border-radius: self.width / 2;
-    border-width: Theme.strong ? 1px : 0px;
+    border-width: Theme.rim;
     border-color: root.ink;
     background: solid ? ink.with-alpha(touch.has-hover ? 0.86 : 1) : large ? ink.with-alpha(touch.has-hover ? 0.28 : 0.18) : ink.with-alpha(touch.has-hover && enabled ? 0.14 : filled ? 0.08 : 0);
     animate background { duration: Theme.quick; }

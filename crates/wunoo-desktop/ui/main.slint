@@ -1,4 +1,4 @@
-import { ScrollView, ListView } from "std-widgets.slint";
+import { ScrollView, ListView } from "scroll.slint";
 import { Theme, Colours, Room, Seen, Follow, Reach, Txt, Fit, Icon, Btn, Choice, Field, Writer, Switch, Toggle, RoundBtn, PlayBtn, KindIcon } from "theme.slint";
 import { ScreenWindow, ShownWindow } from "screen.slint";
 import { TrayWindow, Berth, Sign } from "tray.slint";
@@ -577,6 +577,8 @@ component Loudness inherits Rectangle {
     height: 40px;
     border-radius: 20px;
     clip: true;
+    border-width: Theme.rim;
+    border-color: ink;
     background: ink.with-alpha(0.12);
     accessible-role: slider;
     accessible-label: @tr("Volume of {}", d.name);
@@ -715,6 +717,8 @@ component Tile inherits Card {
     property <bool> folds: Room.cuts(called.preferred-width, 222px);
     border-radius: 24px;
     // Colour means it is there. Out of reach, it has none.
+    border-width: Theme.rim;
+    border-color: Theme.edge;
     background: Theme.flat ? fill.mix(low, 0.5) : @linear-gradient(180deg, fill 0%, low 100%);
     clip: true;
     accessible-role: groupbox;
@@ -835,6 +839,8 @@ component SendSheet inherits Rectangle {
         opacity: root.t;
         border-radius: 28px;
         background: Theme.surface;
+        border-width: Theme.rim;
+        border-color: Theme.edge;
         TouchArea { }
         sheet := VerticalLayout {
             padding: 24px;
@@ -846,6 +852,8 @@ component SendSheet inherits Rectangle {
                 property <string> says: d.online ? d.status : @tr("When it is back");
                 height: 60px;
                 border-radius: 20px;
+                border-width: Theme.rim;
+                border-color: Theme.edge;
                 background: d.online ? (touch.has-hover ? Theme.there.darker(6%) : Theme.there) : Theme.raised;
                 accessible-role: button;
                 accessible-label: d.name + ", " + says;
@@ -887,6 +895,8 @@ component LensChoice inherits Rectangle {
     in property <LensRow> lens;
     height: 44px;
     border-radius: 14px;
+    border-width: lens.used ? Theme.rim : 0px;
+    border-color: Theme.edge;
     background: lens.used || touch.has-hover ? Theme.raised : transparent;
     accessible-role: checkbox;
     accessible-checkable: true;
@@ -921,6 +931,8 @@ component DisplaySheet inherits Rectangle {
         opacity: root.t;
         border-radius: 28px;
         background: Theme.surface;
+        border-width: Theme.rim;
+        border-color: Theme.edge;
         sheet := VerticalLayout {
             padding: 24px;
             spacing: 8px;
@@ -982,6 +994,8 @@ component AskSheet inherits Rectangle {
         opacity: root.t;
         border-radius: 28px;
         background: Theme.surface;
+        border-width: Theme.rim;
+        border-color: Theme.edge;
         sheet := VerticalLayout {
             padding: 24px;
             spacing: 8px;
@@ -1013,8 +1027,8 @@ component Credits inherits VerticalLayout {
     alignment: center;
     spacing: 4px;
     Txt { text: media.title; color: ink; font-size: Theme.title; font-weight: 700; wrap: word-wrap; vertical-alignment: top; height: min(root.low ? 52px : 78px, self.preferred-height); }
-    if media.artist != "": Txt { text: media.artist; color: ink; opacity: 0.85; }
-    Txt { text: media.app; color: ink; opacity: 0.85; font-size: Theme.small; }
+    if media.artist != "": Txt { text: media.artist; color: ink; opacity: Theme.faint; }
+    Txt { text: media.app; color: ink; opacity: Theme.faint; font-size: Theme.small; }
 }
 
 // One device on the stage. What it is playing, and the button that moves it across.
@@ -1030,6 +1044,8 @@ component ActTile inherits Rectangle {
     // The same width for all, whatever they say.
     preferred-width: 0px;
     border-radius: 18px;
+    border-width: Theme.rim;
+    border-color: ink;
     background: ink.with-alpha(touch.pressed ? 0.24 : touch.has-hover ? 0.18 : 0.1);
     animate background { duration: Theme.quick; }
     accessible-role: button;
@@ -1080,6 +1096,8 @@ component Slab inherits Card {
     property <bool> skips: !media.can-previous && !media.can-next && media.can-seek;
 
     border-radius: 28px;
+    border-width: Theme.rim;
+    border-color: Theme.edge;
     background: Theme.flat ? fill.mix(low, 0.5) : @linear-gradient(180deg, fill 0%, low 100%);
     clip: true;
 
@@ -1175,7 +1193,7 @@ component Slab inherits Card {
                 opacity: now.here * root.dim;
                 Rectangle {
                     height: 14px;
-                    Rectangle { height: 4px; border-radius: 2px; background: root.ink.with-alpha(0.22); }
+                    Rectangle { height: 4px; border-radius: 2px; background: root.ink.with-alpha(Theme.strong ? 0.5 : 0.22); }
                     Rectangle { x: 0; height: 4px; border-radius: 2px; background: root.ink; width: parent.width * max(0, min(1, root.clock.progress)); }
                     TouchArea {
                         enabled: root.media.can-seek && root.media.total != "";
@@ -1475,6 +1493,8 @@ component AlongChip inherits Rectangle {
     width: row.preferred-width;
     height: 36px;
     border-radius: 18px;
+    border-width: Theme.rim;
+    border-color: Theme.edge;
     background: d.on ? (touch.has-hover ? Theme.there.darker(6%) : Theme.there) : touch.has-hover ? Theme.ink.with-alpha(0.12) : Theme.raised;
     animate background { duration: Theme.quick; }
     accessible-role: checkbox;
@@ -1597,6 +1617,8 @@ component WishBtn inherits Rectangle {
     in property <bool> small;
     height: 44px;
     border-radius: 14px;
+    border-width: Theme.rim;
+    border-color: Theme.edge;
     background: Theme.ink.with-alpha(touch.pressed ? 0.14 : touch.has-hover ? 0.1 : 0.06);
     accessible-role: button;
     accessible-label: @tr("What would you like to do?");
@@ -1686,7 +1708,7 @@ component NowPage inherits Rectangle {
                 vertical-stretch: 2 * t;
                 min-height: 24px + 96px * t;
                 Txt { text: @tr("Notifications"); font-size: Theme.title; font-weight: 700; vertical-stretch: 0; }
-                below := ListView { for a in Api.alerts: AlertItem { width: parent.visible-width; a: a; came => { below.content-y = Seen.into(below.content-y, self.absolute-position.y, self.height, below.absolute-position.y, below.height, below.content-height); } } }
+                below := ListView { for a in Api.alerts: AlertItem { x: 0; width: Room.beside(below.visible-width, below.content-height, below.height); a: a; came => { below.content-y = Seen.into(below.content-y, self.absolute-position.y, self.height, below.absolute-position.y, below.height, below.content-height); } } }
             }
         }
         // On a large screen they have a column of their own, and the cards all the height.
@@ -1696,7 +1718,7 @@ component NowPage inherits Rectangle {
             Txt { text: @tr("Notifications"); font-size: Theme.title; font-weight: 700; height: 40px; vertical-stretch: 0; }
             if Api.alerts.length == 0: Txt { text: @tr("Nothing new. What comes in on your phones shows up here."); color: Theme.muted; wrap: word-wrap; overflow: clip; vertical-stretch: 0; }
             if Api.alerts.length == 0: Rectangle { vertical-stretch: 1; }
-            if Api.alerts.length > 0: beside := ListView { for a in Api.alerts: AlertItem { width: parent.visible-width; a: a; came => { beside.content-y = Seen.into(beside.content-y, self.absolute-position.y, self.height, beside.absolute-position.y, beside.height, beside.content-height); } } }
+            if Api.alerts.length > 0: beside := ListView { for a in Api.alerts: AlertItem { x: 0; width: Room.beside(beside.visible-width, beside.content-height, beside.height); a: a; came => { beside.content-y = Seen.into(beside.content-y, self.absolute-position.y, self.height, beside.absolute-position.y, beside.height, beside.content-height); } } }
         }
     }
 }
@@ -1726,6 +1748,8 @@ component Bubble inherits Rectangle {
         border-bottom-left-radius: !line.mine ? 6px : 20px;
         border-top-right-radius: line.mine && !line.first ? 6px : 20px;
         border-bottom-right-radius: line.mine ? 6px : 20px;
+        border-width: line.huge ? 0px : Theme.rim;
+        border-color: Theme.edge;
         background: line.huge ? transparent : line.mine ? Theme.here : Theme.raised;
         layout := VerticalLayout {
             padding-top: line.huge ? 0px : 9px;
@@ -1765,6 +1789,8 @@ component MessagesPage inherits Rectangle {
             for c in Api.chats: Rectangle {
                 height: 74px;
                 border-radius: 20px;
+                border-width: c.id == Api.open-chat ? Theme.rim : 0px;
+                border-color: Theme.edge;
                 background: c.id == Api.open-chat ? Theme.lifted : row.has-hover ? Theme.lifted.with-alpha(0.08) : transparent;
                 HorizontalLayout {
                     padding: 12px;
@@ -1901,6 +1927,8 @@ component MessagesPage inherits Rectangle {
                     if !Api.chat.can-reply: Txt { width: 100%; text: @tr("{} does not allow replies from here", Api.chat.app); color: Theme.muted; horizontal-alignment: center; }
                 }
             }
+            // Around it last: what floats at the top and at the foot reaches into the corners.
+            Rectangle { border-radius: 24px; border-width: Theme.rim; border-color: Theme.edge; }
         }
     }
 }
@@ -1919,6 +1947,8 @@ component CallsPage inherits Rectangle {
         if Api.calls-need != "": Rectangle {
             border-radius: 20px;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             HorizontalLayout {
                 padding: 18px;
                 spacing: 14px;
@@ -1956,6 +1986,8 @@ component CallsPage inherits Rectangle {
         if root.texting != "": Rectangle {
             border-radius: 20px;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             VerticalLayout {
                 padding: 18px;
                 spacing: 12px;
@@ -2034,6 +2066,8 @@ component Browser inherits Rectangle {
             vertical-stretch: 0;
             border-radius: 20px;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             HorizontalLayout {
                 padding-left: 20px;
                 padding-right: 10px;
@@ -2167,7 +2201,7 @@ component FilesPage inherits Rectangle {
                 height: 170px;
                 border-radius: 28px;
                 background: Theme.idle;
-                border-width: Api.dragging ? 4px : 0px;
+                border-width: Api.dragging ? 4px : Theme.rim;
                 border-color: Theme.on-idle;
                 if Room.narrow: HorizontalLayout {
                     y: parent.height - self.height;
@@ -2277,7 +2311,7 @@ component FilesPage inherits Rectangle {
                 vertical-stretch: 1;
                 // In a low window the page scrolls to them.
                 min-height: min(Api.transfers.length, 3) * 68px;
-                for t in Api.transfers: TransferItem { x: 0; width: min(list.visible-width, Room.row); t: t; came => { list.content-y = Seen.into(list.content-y, self.absolute-position.y, self.height, list.absolute-position.y, list.height, list.content-height); } }
+                for t in Api.transfers: TransferItem { x: 0; width: min(Room.beside(list.visible-width, list.content-height, list.height), Room.row); t: t; came => { list.content-y = Seen.into(list.content-y, self.absolute-position.y, self.height, list.absolute-position.y, list.height, list.content-height); } }
             }
             if Api.transfers.length == 0: Empty { vertical-stretch: 1; title: @tr("Nothing sent yet"); hint: @tr("Received files are saved in {}", Api.download-dir); }
         }
@@ -2296,6 +2330,8 @@ component PairPanel inherits Rectangle {
     // One below the other.
     property <bool> stacked: self.width < 640px;
     background: Theme.surface;
+    border-width: Theme.rim;
+    border-color: Theme.edge;
     if Api.code != "": VerticalLayout {
         padding: 36px;
         spacing: 14px;
@@ -2435,6 +2471,8 @@ component DevicesPage inherits Rectangle {
             height: root.low ? 128px : 84px;
             border-radius: 20px;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             HorizontalLayout {
                 y: 0;
                 height: 84px;
@@ -2546,6 +2584,8 @@ component PutSheet inherits Rectangle {
             opacity: root.t;
             border-radius: 28px;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             TouchArea { }
             VerticalLayout {
                 padding: 26px;
@@ -2602,6 +2642,8 @@ component PutSheet inherits Rectangle {
                         visible: o.id != root.d.id && o.side != "" && o.side != root.side;
                         // The empty place is not to be seen around it.
                         background: Theme.surface;
+                        border-width: Theme.rim;
+                        border-color: Theme.edge;
                         width: max(desk.w, lies.width);
                         height: max(desk.h, lies.height);
                         x: o.side == "left" ? desk.mid-x - desk.screen-w / 2 - desk.gap - self.width : o.side == "right" ? desk.right-x : desk.mid-x - self.width / 2;
@@ -2688,6 +2730,8 @@ component ProgramSheet inherits Rectangle {
             opacity: root.t;
             border-radius: 28px;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             TouchArea { }
             VerticalLayout {
                 padding: 24px;
@@ -2763,6 +2807,8 @@ component WishItem inherits Rectangle {
     in property <bool> chosen;
     height: 52px;
     border-radius: 16px;
+    border-width: chosen ? Theme.rim : 0px;
+    border-color: Theme.edge;
     background: chosen ? Theme.raised : transparent;
     accessible-role: button;
     accessible-label: w.title;
@@ -2870,6 +2916,8 @@ component WishSheet inherits Rectangle {
             border-radius: 28px;
             clip: true;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             TouchArea { }
             Flickable {
                 content-height: sheet.preferred-height;
@@ -2912,6 +2960,8 @@ export component WishWindow inherits Window {
             opacity: Theme.flat ? 1 : root.t;
             border-radius: Theme.flat ? 0px : 28px;
             background: Theme.surface;
+            border-width: Theme.rim;
+            border-color: Theme.edge;
             drop-shadow-color: Theme.shade.with-alpha(0.45);
             drop-shadow-blur: root.edge * 0.8;
             drop-shadow-offset-y: 6px;
@@ -2928,7 +2978,7 @@ component Group inherits Rectangle {
     in property <string> title;
     height: all.y + all.preferred-height + 14px;
     border-radius: 24px;
-    border-width: Theme.strong ? 1px : 0px;
+    border-width: Theme.rim;
     border-color: Theme.edge;
     background: Theme.surface;
     accessible-role: groupbox;
@@ -3126,6 +3176,8 @@ component CallBtn inherits Rectangle {
         width: 68px;
         height: 68px;
         border-radius: 34px;
+        border-width: Theme.rim;
+        border-color: root.label-ink;
         background: touch.pressed ? root.fill.darker(12%) : touch.has-hover ? root.fill.brighter(10%) : root.fill;
         Icon { source: root.icon; tint: root.ink; width: 28px; height: 28px; }
         if keys.has-focus: Rectangle { x: -4px; y: -4px; width: parent.width + 8px; height: self.width; border-radius: self.width / 2; border-width: 2px; border-color: root.label-ink; }
@@ -3573,6 +3625,8 @@ export component MainWindow inherits Window {
                 horizontal-stretch: 1;
                 preferred-width: 0px;
                 border-radius: 16px;
+                border-width: Api.page == i.page ? Theme.rim : 0px;
+                border-color: Theme.edge;
                 background: Api.page == i.page ? Theme.lifted : transparent;
                 animate background { duration: Theme.quick; }
                 NavItem { width: 100%; height: 100%; tall: true; icon: i.icon; text: i.text; page: i.page; badge: i.badge; }
@@ -3601,6 +3655,8 @@ export component MainWindow inherits Window {
                 y: at <= 3 ? at * menu.step : at <= 4 ? 3 * menu.step + (at - 3) * (low - 3 * menu.step) : low + (at - 4) * menu.step;
                 height: menu.step - 4px;
                 border-radius: Room.slim ? 16px : 12px;
+                border-width: Theme.rim;
+                border-color: Theme.edge;
                 background: Theme.lifted;
             }
             VerticalLayout {
