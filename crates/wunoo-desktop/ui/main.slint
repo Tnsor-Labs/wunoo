@@ -1039,7 +1039,10 @@ component ActTile inherits Rectangle {
         key-pressed(e) => { if (e.text == Key.Return || e.text == Key.Space) { root.clicked(); return accept; } reject }
     }
     Icon { x: 14px; y: 11px; source: root.icon; tint: root.ink; }
-    Fit { x: 14px; y: parent.height - self.height - 9px; width: parent.width - 20px; height: self.preferred-height; text: root.text; ink: root.ink; font-size: 14px; font-weight: 600; }
+    // Two lines where there is room for them, and otherwise one that is a little smaller.
+    property <bool> high: root.height >= 84px;
+    if root.high: Txt { x: 14px; y: parent.height - self.height - 9px; width: parent.width - 20px; height: self.preferred-height; text: root.text; color: root.ink; font-size: 14px; font-weight: 600; wrap: word-wrap; overflow: clip; }
+    if !root.high: Fit { x: 14px; y: parent.height - self.height - 9px; width: parent.width - 20px; height: self.preferred-height; text: root.text; ink: root.ink; font-size: 14px; font-weight: 600; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     if keys.has-focus: Rectangle { border-radius: 18px; border-width: 2px; border-color: root.ink; }
 }
@@ -2315,7 +2318,7 @@ component PairPanel inherits Rectangle {
     // Beside each other, or one below the other where that does not fit.
     if Api.code == "": flick := Flickable {
         Follow { pane: flick.absolute-position; wide: flick.width; tall: flick.height; content: flick.content-height; moves <=> flick.content-y; }
-        content-height: max(self.height, root.stacked ? code.height + words.preferred-height : words.preferred-height + 40px);
+        content-height: max(self.height, root.stacked ? code.height + words.preferred-height : words.preferred-height);
         code := VerticalLayout {
             x: root.stacked ? (parent.width - self.width) / 2 : 0px;
             y: 0;
@@ -2343,7 +2346,8 @@ component PairPanel inherits Rectangle {
             height: root.stacked ? self.preferred-height : parent.height;
             padding-left: root.stacked ? 24px : 0px;
             padding-right: root.stacked ? 24px : 32px;
-            padding-bottom: root.stacked ? 24px : 0px;
+            padding-top: root.stacked ? 0px : 28px;
+            padding-bottom: root.stacked ? 24px : 28px;
             alignment: center;
             spacing: 12px;
             Txt { text: Api.giving ? @tr("Get Wunoo on the phone") : @tr("Scan with your phone"); font-size: 26px; font-weight: 700; wrap: word-wrap; overflow: clip; }

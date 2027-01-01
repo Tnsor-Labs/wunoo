@@ -197,7 +197,7 @@ msgid "On both devices"
 msgstr "En los dos dispositivos"
 
 msgid "Open its files"
-msgstr "Abrir sus archivos"
+msgstr "Abrir archivos"
 
 msgid "Make it ring"
 msgstr "Hacer que suene"
@@ -206,10 +206,10 @@ msgid "Show screen"
 msgstr "Mostrar pantalla"
 
 msgid "Add a device"
-msgstr "Añadir un dispositivo"
+msgstr "Añadir dispositivo"
 
 msgid "Share a folder"
-msgstr "Compartir una carpeta"
+msgstr "Compartir carpeta"
 
 msgid "Shared folder"
 msgstr "Carpeta compartida"
