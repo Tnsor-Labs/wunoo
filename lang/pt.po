@@ -3,6 +3,13 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: pt\n"
 
+#: crates/wunoo-desktop/ui/air.slint
+msgid "Continue here"
+msgstr "Continuar aqui"
+
+msgid "Continue on {}"
+msgstr "Continuar em {}"
+
 #: crates/wunoo-desktop/ui/main.slint
 msgid "Calling {}"
 msgstr "A ligar para {}"
@@ -52,14 +59,14 @@ msgstr "Enviar ficheiros para {}"
 msgid "More"
 msgstr "Mais"
 
+msgid "Drag it to a device"
+msgstr "Arraste para um dispositivo"
+
 msgid "Send it on to another device"
 msgstr "Enviar para outro dispositivo"
 
 msgid "Send to…"
 msgstr "Enviar para…"
-
-msgid "Continue here"
-msgstr "Continuar aqui"
 
 msgid "When it is back"
 msgstr "Quando voltar"
@@ -315,9 +322,6 @@ msgstr "Comece um vídeo ou uma música e pode passar para {}."
 
 msgid "Continue on…"
 msgstr "Continuar em…"
-
-msgid "Continue on {}"
-msgstr "Continuar em {}"
 
 msgid "Drop files here"
 msgstr "Largue ficheiros aqui"

@@ -4,7 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use anyhow::{Context, bail};
-use tokio::sync::mpsc::unbounded_channel;
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::*;
 use crate::view::*;
@@ -32,6 +32,8 @@ const SCENES: &[(&str, Page, bool, Fill)] = &[
         (v.here, v.alerts, v.transfers) = (vec![], vec![], vec![]);
     }),
     ("several", Page::Now, false, |_| ()),
+    // The cover of this computer is taken to another device.
+    ("carried", Page::Now, false, |_| ()),
     // One sound on all of them, and this computer among them. Or it plays what another one does.
     ("along", Page::Now, false, |v| {
         v.transfers.clear();
@@ -140,9 +142,40 @@ fn call() -> Call {
 }
 
 /// A day with three devices.
+/// Where the cover of this computer is in a window of that size, and the card of the tablet.
+fn carried((w, _): (f32, f32)) -> ((f32, f32), (f32, f32)) {
+    let left = if w < 680. { 12. } else if w < 960. { 110. } else { 232. };
+    let to = if w < 680. { (w * 0.6, 470.) } else if w < 960. { (w * 0.8, 320.) } else if w < 1440. { (w * 0.8, 380.) } else { (w * 0.6, 200.) };
+    ((left + 60., 190.), to)
+}
+
+/// Lets go of the cover there. Whoever is under it has to get what plays here, and nobody if there is no one.
+fn let_go(w: &MainWindow, at: (f32, f32), rx: &mut UnboundedReceiver<Input>) -> Result<()> {
+    use slint::platform::{PointerEventButton::Left, WindowEvent::PointerReleased};
+    let air = w.global::<Air>();
+    let over = air.get_over().then(|| air.get_over_on().to_string());
+    while rx.try_recv().is_ok() {}
+    w.window().dispatch_event(PointerReleased { position: slint::LogicalPosition::new(at.0, at.1), button: Left });
+    let told = std::iter::from_fn(|| rx.try_recv().ok()).find_map(|i| match i {
+        Input::Ui(Action::ContinueThere { to, .. }) => to,
+        _ => None,
+    });
+    // Nobody takes it in a picture.
+    air.set_given(false);
+    if over != told || (over.is_none() && at.0 > 800.) {
+        bail!("let go over {over:?}, and it goes to {told:?}");
+    }
+    Ok(())
+}
+
 /// How often Tab is pressed in a scene before its picture is taken.
 fn keys(scene: &str) -> u32 {
     if scene.starts_with("keys-") { 24 } else { 0 }
+}
+
+/// How many steps later than others.
+fn later(scene: &str) -> u32 {
+    if scene == "carried" { 16 } else { keys(scene) }
 }
 
 fn day() -> View {
@@ -203,7 +236,7 @@ fn day() -> View {
 /// Takes them all into `dir`, and ends. `only`: those whose names contain it.
 pub fn take(dir: &Path, only: &str) -> Result<()> {
     std::fs::create_dir_all(dir)?;
-    let (tx, _rx) = unbounded_channel();
+    let (tx, mut rx) = unbounded_channel();
     let w = Window::new(tx)?;
     w.win.global::<Theme>().set_moves(false);
     w.win.global::<Theme>().set_strong(std::env::var_os("WUNOO_STRONG").is_some());
@@ -269,6 +302,19 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     _ => PointerReleased { position: at(0.5), button: Left },
                 });
             }
+            5 | 6 | 22 | 23 if scene.0 == "carried" => {
+                use slint::platform::{PointerEventButton::Left, WindowEvent::*};
+                let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
+                // The cover of this computer, and the card of the tablet. Where all of it can be scrolled, it has to be
+                // held for half a second first.
+                let (from, to) = carried(*size);
+                w.window().dispatch_event(match step {
+                    5 => PointerMoved { position: at(from.0, from.1) },
+                    6 => PointerPressed { position: at(from.0, from.1), button: Left },
+                    22 => PointerMoved { position: at(from.0 + 12., from.1) },
+                    _ => PointerMoved { position: at(to.0, to.1) },
+                });
+            }
             // One at a time, as a list only has what is in sight.
             _ if step > 8 && step <= 8 + keys(scene.0) => {
                 let text = slint::SharedString::from(slint::platform::Key::Tab);
@@ -277,11 +323,17 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                 w.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
             }
             // Until then it has laid itself out for the size.
-            _ if step == 10 + keys(scene.0) => {
+            _ if step == 10 + later(scene.0) => {
                 let taken = w.window().take_snapshot().context("no picture").and_then(|b| {
                     Ok(image::save_buffer(dir.join(format!("{name}.png")), b.as_bytes(), b.width(), b.height(), image::ColorType::Rgba8)?)
                 });
                 if let Err(e) = taken {
+                    *failed.borrow_mut() = Some(e.context(name.clone()));
+                    let _ = slint::quit_event_loop();
+                }
+                if scene.0 == "carried"
+                    && let Err(e) = let_go(&w, carried(*size).1, &mut rx)
+                {
                     *failed.borrow_mut() = Some(e.context(name.clone()));
                     let _ = slint::quit_event_loop();
                 }

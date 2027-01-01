@@ -1,4 +1,4 @@
-import { Theme, Icon, KindIcon } from "theme.slint";
+import { Theme, Room, Txt, Icon, KindIcon } from "theme.slint";
 
 export struct Place { x: length, y: length, width: length, height: length }
 
@@ -29,6 +29,32 @@ export global Air {
     in property <string> at;
     in property <image> guest;
     in property <bool> guest-has-art;
+
+    // A cover in somebody's hand: of what plays on a device, and where it was taken from.
+    in-out property <bool> held;
+    in-out property <string> held-from;
+    in-out property <string> held-media;
+    in-out property <image> held-art;
+    in-out property <bool> held-has-art;
+    in-out property <Place> lifted;
+    in-out property <length> hand-x;
+    in-out property <length> hand-y;
+    // Cards may be scrolled out of sight. They are to be seen between these two.
+    in-out property <length> top;
+    in-out property <length> foot;
+    // Over a device that can take it, and which one.
+    in-out property <bool> over;
+    in-out property <string> over-on;
+    in-out property <string> over-name;
+    // It was let go there, and waits for its flight, which begins where the hand was.
+    in-out property <bool> given;
+    in-out property <bool> handed;
+    // It is to be seen: in the hand, or on its way back.
+    in-out property <bool> carried;
+    // Small enough to see what is behind it, and above the pointer.
+    property <float> less: min(1, 104px / max(1px, max(lifted.width, lifted.height)));
+    out property <Place> in-hand: { x: hand-x - lifted.width * less / 2, y: hand-y - lifted.height * less * 0.72, width: lifted.width * less, height: lifted.height * less };
+    callback hand-on(/* from */ string, /* what plays there */ string, /* to */ string);
 }
 
 // Falls from 1 to 0, each time it is started.
@@ -46,6 +72,111 @@ export component Fall inherits Rectangle {
         // It only gets there when somebody looks.
         if (t > 0) { at-once = false; t = 0; }
     }
+}
+
+// Lies on a cover: one takes it from there, and lets go of it over another device.
+export component Grip inherits TouchArea {
+    in property <string> id;
+    in property <string> media;
+    in property <image> art;
+    in property <bool> has-art;
+    in property <color> ink;
+    property <bool> mine: Air.held && Air.held-from == id;
+    // Where it belongs, and comes back to.
+    if Air.carried && Air.held-from == id: Rectangle { border-radius: min(18px, root.width / 5); background: root.ink.with-alpha(0.1); }
+    mouse-cursor: mine ? MouseCursor.grabbing : MouseCursor.grab;
+    moved => {
+        if (!self.pressed) { return; }
+        if (!Air.held && !Air.flies && !Air.carried && max(abs(self.mouse-x - self.pressed-x), abs(self.mouse-y - self.pressed-y)) > 6px) {
+            Air.held-from = root.id;
+            Air.held-media = root.media;
+            Air.held-art = root.art;
+            Air.held-has-art = root.has-art;
+            Air.lifted = { x: self.absolute-position.x, y: self.absolute-position.y, width: self.width, height: self.height };
+            Air.over = false;
+            Air.given = false;
+            Air.carried = true;
+            Air.held = true;
+        }
+        if (mine) {
+            Air.hand-x = self.absolute-position.x + self.mouse-x;
+            Air.hand-y = self.absolute-position.y + self.mouse-y;
+        }
+    }
+    pointer-event(e) => {
+        // Another button may be pressed meanwhile.
+        if (!mine || (e.kind != PointerEventKind.cancel && !(e.kind == PointerEventKind.up && e.button == PointerEventButton.left))) { return; }
+        if (e.kind == PointerEventKind.up && Air.over) {
+            Air.given = true;
+            Air.handed = true;
+            Air.hand-on(Air.held-from, Air.held-media, Air.over-on);
+        }
+        Air.held = false;
+    }
+}
+
+// Lies behind cards that scroll, and is as large as what one sees of them.
+export component Pane inherits Rectangle {
+    property <length> top: Air.held ? self.absolute-position.y : 0px;
+    property <length> foot: Air.held ? top + self.height : 0px;
+    changed top => { if (Air.held) { Air.top = top; } }
+    changed foot => { if (Air.held) { Air.foot = foot; } }
+}
+
+// The cover in the hand, over everything else. Let go anywhere else, it goes back to its place.
+export component Carried inherits Rectangle {
+    property <float> t: 0;
+    property <bool> away: Air.held || Air.given;
+    property <bool> flies: Air.flies;
+    // It may have been let go before this was there.
+    init => { t = away ? 1 : 0; }
+    changed away => { t = away ? 1 : 0; }
+    // From here on it is the other one that is seen.
+    changed flies => { if (flies) { Air.given = false; Air.carried = false; } }
+    animate t { duration: Theme.calm; easing: ease-out; }
+    pure function between(a: length, b: length) -> length { return a + (b - a) * t; }
+    width: between(Air.lifted.width, Air.in-hand.width);
+    height: between(Air.lifted.height, Air.in-hand.height);
+    x: between(Air.lifted.x, Air.in-hand.x);
+    y: between(Air.lifted.y, Air.in-hand.y);
+    border-radius: min(18px, min(self.width, self.height) / 6);
+    drop-shadow-blur: 24px * t;
+    drop-shadow-offset-y: 10px * t;
+    drop-shadow-color: #000000.with-alpha(0.4 * t);
+    background: Air.held-from == "" ? Theme.here : Theme.there;
+    Rectangle {
+        clip: true;
+        border-radius: root.border-radius;
+        if Air.held-has-art: Image { width: 100%; height: 100%; source: Air.held-art; image-fit: cover; }
+        if !Air.held-has-art: Icon { source: @image-url("icons/play.svg"); tint: Air.held-from == "" ? Theme.on-here : Theme.on-there; width: min(root.width, root.height) * 0.5; height: self.width; }
+    }
+    // What happens if one lets go now. Under the cover, and never outside of the window.
+    property <bool> says: Air.held && Air.over;
+    property <float> word: says ? 1 : 0;
+    animate word { duration: Theme.quick; }
+    if word > 0: Rectangle {
+        property <bool> here: Air.over-on == "";
+        property <length> low: root.y + root.height + 8px;
+        width: min(line.preferred-width + 32px, Room.width - 16px);
+        height: 36px;
+        x: max(8px, min(Room.width - self.width - 8px, root.x + (root.width - self.width) / 2)) - root.x;
+        y: (low + self.height > Room.height - 8px ? root.y - self.height - 8px : low) - root.y;
+        opacity: root.word;
+        border-radius: 18px;
+        background: here ? Theme.here : Theme.there;
+        border-width: 2px;
+        border-color: line.color;
+        line := Txt {
+            x: (parent.width - self.width) / 2;
+            width: min(self.preferred-width, parent.width - 24px);
+            text: here ? @tr("Continue here") : @tr("Continue on {}", Air.over-name);
+            color: here ? Theme.on-here : Theme.on-there;
+            font-weight: 700;
+        }
+    }
+    // Nothing else needs to end it: if nobody takes it, it is back after that.
+    Timer { interval: 1500ms; running: Air.given; triggered => { Air.given = false; } }
+    Timer { interval: max(Theme.calm, 1ms); running: !root.away; triggered => { Air.carried = false; Air.handed = false; } }
 }
 
 // The place of a device's icon, where things come to it.
@@ -129,6 +260,19 @@ export component Card inherits Rectangle {
     // Something is on it, and that runs.
     in property <bool> filled;
     in property <bool> runs;
+    // What it is called, whether it can take something now, and the colour that is read on it.
+    in property <string> title;
+    in property <bool> ready;
+    in property <color> tone: Theme.ink;
+    // What is in the hand could go there. Cards may move meanwhile. Otherwise nobody asks.
+    property <bool> takes: Air.held && Air.held-from != id && ready;
+    property <length> takes-x: takes ? self.absolute-position.x : 0px;
+    property <length> takes-y: takes ? self.absolute-position.y : 0px;
+    property <bool> under: takes && Air.hand-x >= takes-x && Air.hand-x < takes-x + self.width && Air.hand-y >= Air.top && Air.hand-y < Air.foot && Air.hand-y >= takes-y && Air.hand-y < takes-y + self.height;
+    changed under => {
+        if (under) { Air.over = true; Air.over-on = id; Air.over-name = title; } else if (Air.over-on == id) { Air.over = false; }
+    }
+    property <bool> taken: Air.carried && Air.held-from == id;
     // The cover is on its way to another device.
     out property <bool> left: Air.flies && Air.cover && Air.from == id;
     // Something came over, and does not play yet.
@@ -142,10 +286,12 @@ export component Card inherits Rectangle {
     out property <float> dim: left || (waits && !runs) ? 0.35 : 1;
     animate dim { duration: Theme.calm; }
     // And its cover is gone for as long.
-    out property <float> back: left ? 0 : 1;
-    animate back { duration: left || Air.turns ? 0ms : Theme.grand; }
+    out property <float> back: left || taken ? 0 : 1;
+    animate back { duration: left || taken || Air.turns ? 0ms : Theme.grand; }
     // It starts from this place on the card. What does not play stands back a little.
     public function leave(at: Place) {
+        // Somebody has brought it there.
+        if (Air.handed) { Air.handed = false; Air.start = Air.in-hand; return; }
         let by = runs ? 0 : 0.03;
         Air.start = { x: at.x + at.width * by, y: at.y + at.height * by, width: at.width * (1 - 2 * by), height: at.height * (1 - 2 * by) };
     }
@@ -156,7 +302,12 @@ export component Card inherits Rectangle {
     property <bool> had;
     property <int> landings: Air.landings;
     init => { had = filled; }
-    changed filled => { if (!filled) { had = false; } }
+    changed filled => {
+        if (filled) { return; }
+        had = false;
+        // Nothing is left that one could hold.
+        if (Air.held && Air.held-from == id) { Air.held = false; }
+    }
     changed waits => {
         if (waits || !filled || !runs || arrival.t > 0.9) { return; }
         stay = had;
@@ -172,6 +323,17 @@ export component Card inherits Rectangle {
     glow := Fall { lasts: Theme.flight; }
     if glow.t > 0: Rectangle { border-radius: root.border-radius; background: white; opacity: 0.3 * glow.t; }
     @children
+    // Who could take it, and who gets it if one lets go now.
+    if takes: Rectangle {
+        property <float> t: 0;
+        init => { t = 1; }
+        property <float> lit: root.under ? 0.2 : 0;
+        animate t, lit { duration: Theme.calm; easing: ease-out; }
+        border-radius: root.border-radius;
+        background: root.tone.with-alpha(lit);
+        border-width: root.under ? 5px : 2px;
+        border-color: root.tone.with-alpha(t);
+    }
 }
 
 // A row of a list that comes and goes.

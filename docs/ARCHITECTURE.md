@@ -693,6 +693,10 @@ opens out of the cover. The movement never holds anything up: it is told of each
 (`Crossing`) and shows it, on the phone in `Flight.kt`, on the computer in `flights.rs` and
 `air.slint`. Those who turned animations off get none.
 
+One can also take the cover there oneself (`Grip` and `Carried` in `air.slint`, `Held` in `Flight.kt`). Every card that
+could take it shows an edge, and the one it is over says what happens if one lets go. Its flight begins in the hand
+then. Let go anywhere else, it goes back. On a phone a finger rests on it first, as the page scrolls otherwise.
+
 ### Dots that went missing
 
 On a Tiger Lake with Mesa 25.2, icons had holes in one of three starts, and outlines had gaps. What

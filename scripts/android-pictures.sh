@@ -17,18 +17,26 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
 # One of them: how it is called, what is there, the page, whether it is dark, and what is typed.
+# CARRY: a finger rests at the first two numbers, and goes to the last two without letting go.
 take() {
     case "$1" in *"$only"*) ;; *) return 0 ;; esac
     adb shell cmd uimode night "$4" >/dev/null
     adb shell am start -W -S -n app.wunoo/.GalleryActivity --es what "$2" --ei tab "$3" ${5:+--es wish "$5"} >/dev/null
     # Until the keyboard is there, too.
     [ -z "${5:-}" ] || sleep 3
+    if [ -n "${CARRY:-}" ]; then
+        set -- "$1" $CARRY
+        sleep 2
+        # All in one shell there: each of them takes a moment to begin.
+        adb shell "input motionevent DOWN $2 $3; sleep 1; input motionevent MOVE $(($2 + 30)) $(($3 + 30)); input motionevent MOVE $4 $5"
+    fi
     # A black one is a few kilobytes: nothing has been drawn yet.
     for i in 1 2 3 4 5 6; do
         sleep 2
         adb exec-out screencap -p > "$to/$1.png"
         [ "$(wc -c < "$to/$1.png")" -gt 25000 ] && break
     done
+    [ -z "${CARRY:-}" ] || adb shell "input motionevent MOVE 2 2; input motionevent UP 2 2"
     # What a screen reader finds there, for android-heard.py.
     if [ -n "${HEARD:-}" ]; then
         mkdir -p "$HEARD"
@@ -46,6 +54,7 @@ for size in "phone 1080x2400 420 1.0" "small 720x1280 320 1.3" "large 720x1600 3
     sleep 2
     take "$1-now" several 0 no
     take "$1-now-dark" several 0 yes
+    [ "$1" != phone ] || ( CARRY="158 635 700 1124"; take phone-carried several 0 no )
     take "$1-one" one 0 no
     take "$1-plain" plain 0 no
     take "$1-first" first 0 no
@@ -81,6 +90,7 @@ dpi=160
 adb shell wm size 1920x1080; adb shell wm density 160; adb shell settings put system font_scale 1.0
 sleep 2
 take dex-now several 0 no
+( CARRY="555 280 1313 843"; take dex-carried several 0 yes )
 take dex-one one 0 no
 take dex-plain plain 0 yes
 take dex-first first 0 yes

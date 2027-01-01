@@ -1,10 +1,10 @@
 // Made by scripts/words.py
 export const WORDS: Record<string, Record<string, string>> = {
  "es": {
+  "Continue here": "Continuar aquí",
   "More for {}": "Más para {}",
   "See the screen of {}": "Ver la pantalla de {}",
   "Send files to {}": "Enviar archivos a {}",
-  "Continue here": "Continuar aquí",
   "Cancel": "Cancelar",
   "Not now": "Ahora no",
   "Show it here": "Mostrar aquí",
@@ -122,10 +122,10 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Found it": "Lo encontré"
  },
  "fr": {
+  "Continue here": "Continuer ici",
   "More for {}": "Plus pour {}",
   "See the screen of {}": "Voir l’écran de {}",
   "Send files to {}": "Envoyer des fichiers à {}",
-  "Continue here": "Continuer ici",
   "Cancel": "Annuler",
   "Not now": "Pas maintenant",
   "Show it here": "Afficher ici",
@@ -243,10 +243,10 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Found it": "Trouvé"
  },
  "pt": {
+  "Continue here": "Continuar aqui",
   "More for {}": "Mais para {}",
   "See the screen of {}": "Ver o ecrã de {}",
   "Send files to {}": "Enviar ficheiros para {}",
-  "Continue here": "Continuar aqui",
   "Cancel": "Cancelar",
   "Not now": "Agora não",
   "Show it here": "Mostrar aqui",

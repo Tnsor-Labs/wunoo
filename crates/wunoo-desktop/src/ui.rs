@@ -723,6 +723,16 @@ impl Window {
                 SCREEN.with_borrow_mut(|s| s.landed(&w));
             }
         });
+        let tx2 = tx.clone();
+        win.global::<Air>().on_hand_on(move |from, player, to| {
+            let (player, here) = (Some(player.to_string()), |s: &str| s.is_empty());
+            let a = match (here(&from), here(&to)) {
+                (_, true) => Action::ContinueHere { from: from.into(), player },
+                (true, _) => Action::ContinueThere { player, to: Some(to.into()) },
+                _ => Action::Pass { from: from.into(), player, to: Some(to.into()) },
+            };
+            let _ = tx2.send(Input::Ui(a));
+        });
         let (weak, focus) = (win.as_weak(), win.as_weak());
         let held = Cell::new(winit::keyboard::ModifiersState::empty());
         let (framed, sized) = (win.as_weak(), tx.clone());

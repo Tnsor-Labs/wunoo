@@ -1,5 +1,7 @@
 package app.wunoo.ui
 
+import androidx.compose.foundation.border
+import android.view.HapticFeedbackConstants
 import app.wunoo.say
 import android.app.Activity
 import android.app.ActivityOptions
@@ -44,6 +46,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -98,7 +105,9 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -392,6 +401,7 @@ private fun Slab(
     SideEffect {
         air.arts[name] = art
         air.players[name] = player
+        air.called[name] = device
     }
     // What was there is still seen while it goes.
     val kept = remember { arrayOfNulls<Shown>(1) }
@@ -401,12 +411,14 @@ private fun Slab(
     val shows = kept[0].takeIf { plays || stays }
     // Its cover is on the way to another device, or was, and is back.
     val flies = air.aloft.find { it.plays && it.from == name }
-    val left = flies?.home == false
-    val gone by animateFloatAsState(if (left) 1f else 0f, if (flies?.home == true) snap() else tween(if (left) 60 else 340), label = "gone")
+    // Or in somebody's hand.
+    val lifted = air.held?.takeIf { it.from == name }
+    val left = flies?.home == false || lifted?.home == false
+    val gone by animateFloatAsState(if (left) 1f else 0f, if (flies?.home == true || lifted?.home == true) snap() else tween(if (left) 60 else 340), label = "gone")
     // Something came over and does not play yet.
     val guest = air.guests[name]
     // What was there matters less until then.
-    val dim by animateFloatAsState(if (left || (guest != null && player?.playing != true)) .35f else 1f, tween(240), label = "dim")
+    val dim by animateFloatAsState(if (flies?.home == false || (guest != null && player?.playing != true)) .35f else 1f, tween(240), label = "dim")
     val begun = guest?.begun(player) == true
     LaunchedEffect(guest, begun) {
         if (guest == null) return@LaunchedEffect
@@ -467,6 +479,9 @@ private fun Slab(
             air.covers[name] = it.place()
             front.at(it)
         }
+        // Where it belongs, and comes back to.
+        .drawBehind { if (lifted != null) drawRoundRect(ink, alpha = .1f, cornerRadius = CornerRadius(min(size.minDimension / 5, ROUND.toPx()))) }
+        .then(if (shows != null && canMove) Modifier.carries(air, name, shows.player) else Modifier)
         .graphicsLayer {
             val comes = arrival.value != 0f
             val from = if (comes) icon.now else front.was
@@ -494,110 +509,156 @@ private fun Slab(
     val view = LocalView.current
     var edge by remember { mutableStateOf(Rect.Zero) }
     fun opening() = ActivityOptions.makeClipRevealAnimation(view, edge.left.toInt(), edge.top.toInt(), edge.width.toInt(), edge.height.toInt()).toBundle()
-    Column(
-        Modifier.fillMaxWidth()
-            .onGloballyPositioned {
-                card[0] = it
-                edge = it.place()
-            }
-            .graphicsLayer { (1 + .015f * glow.value).let { scaleX = it; scaleY = it } }
-            .clip(RoundedCornerShape(if (compact) 24.dp else 28.dp)).background(Brush.verticalGradient(listOf(fill, end)))
-            .then(palette.rim(palette.edge, RoundedCornerShape(if (compact) 24.dp else 28.dp)))
-            .drawBehind { if (glow.value > 0) drawRect(Color.White, alpha = .3f * glow.value) }
-            // The card makes room for what is in it.
-            .animateContentSize(tween(ROOM))
-            .padding(20.dp, if (compact) 10.dp else 14.dp, 20.dp, if (!fills && player == null) (if (compact) 10.dp else 14.dp) else if (compact) 14.dp else 20.dp),
-    ) {
-        val press = remember { MutableInteractionSource() }
-        val names = @Composable { modifier: Modifier ->
-            Row(
-                modifier.heightIn(min = 48.dp).then(
-                    if (more) Modifier.clickable(press, Ringed(12.dp), onClickLabel = say("More for {}", device), role = Role.Button) { opens = !opens } else Modifier,
-                ),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(24.dp).onGloballyPositioned {
-                        air.homes[name] = it.place()
-                        icon.at(it)
-                    },
-                    Alignment.Center,
-                ) {
-                    if (guest != null && !begun) Guest(guest.art, ink)
-                    else Icon(painterResource(kindIcon(kind ?: if (isTablet) DeviceKind.TABLET else DeviceKind.PHONE)), null, Modifier.size(24.dp), ink)
+    Box {
+        Column(
+            Modifier.fillMaxWidth()
+                .onGloballyPositioned {
+                    card[0] = it
+                    edge = it.place()
+                    // Only what is to be seen of it, as the page scrolls.
+                    if (online) air.cards[name] = it.boundsInRoot() else air.cards.remove(name)
                 }
-                Column(Modifier.weight(1f, false).animateContentSize(tween(ROOM))) {
-                    // Whoever needs large letters wants to read all of a long name.
-                    Txt(device, style = Type.title, color = ink, lines = if (device.length > 14 && LocalDensity.current.fontScale > 1.15f) 2 else 1, fits = true)
-                    val word = if (guest != null && !begun) if (there) say("Opening it there") else say("Opening it here")
-                    else if (fills || !online) status else status.ifEmpty { say("Nothing playing") }
-                    if (word.isNotEmpty() || near) Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        if (word.isNotEmpty()) Txt(word, Modifier.weight(1f, false), Type.small, ink, 1)
-                        if (signal != null && word == status) Network(signal, ink)
-                        if (near) Icon(painterResource(R.drawable.ic_bluetooth), say("By Bluetooth"), Modifier.size(14.dp), ink)
-                    }
-                }
-                if (more) Icon(painterResource(R.drawable.ic_opens), null, Modifier.size(20.dp).graphicsLayer { rotationZ = 180 * tray }, ink)
-            }
-        }
-        val does = @Composable { modifier: Modifier ->
-            Row(modifier) {
-                if (onAlong != null && !there) Round(
-                    R.drawable.ic_everywhere, if (along) say("Play it only here") else say("Play it on all devices"),
-                    if (along) fill else ink, solid = if (along) ink else null, onClick = onAlong,
-                )
-                if (onScreen != null) Round(
-                    if (there) R.drawable.ic_see else if (shown) R.drawable.ic_close else R.drawable.ic_show,
-                    if (there) say("See the screen of {}", device) else if (shown) say("Stop showing this screen") else say("Show this screen on another device"),
-                    ink, onClick = { onScreen(opening()) },
-                )
-                if (onFiles != null) Round(R.drawable.ic_up, say("Send files to {}", device), ink, onClick = onFiles)
-            }
-        }
-        // Below the name, and as far in as that. A single one has room beside it.
-        if (largeLetters && listOfNotNull(onAlong.takeIf { !there }, onScreen, onFiles).size > 1) Column {
-            names(Modifier.fillMaxWidth())
-            does(Modifier.offset(x = 24.dp))
-        } else Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            names(Modifier.weight(1f))
-            // The edge of the buttons reaches to the edge of the card.
-            does(Modifier.offset(x = 8.dp))
-        }
-        if (on != null && (holds || (opens && more))) Tray(
-            on, device, can, ink, fill, onCamera?.let { see -> { see(opening()) } }, along, onAlong,
-            Modifier.fades(opens && more) { tray },
-        )
-        if (shows != null) DisposableEffect(Unit) {
-            onDispose {
-                front.forget()
-                below.forget()
-            }
-        }
-        if (shows != null) On(
-            shows, on, device, readAt, volume, ink, fill, cover, words, Modifier.fades(plays) { if (plays) 1f else has },
-            Modifier.onGloballyPositioned(below::at).graphicsLayer {
-                alpha = if (stay) 1f else (1f - arrival.value).coerceAtMost(1f)
-                translationY = moved()
-            },
-            Modifier.graphicsLayer { alpha = dim },
+                .graphicsLayer { (1 + .015f * glow.value).let { scaleX = it; scaleY = it } }
+                .clip(RoundedCornerShape(if (compact) 24.dp else 28.dp)).background(Brush.verticalGradient(listOf(fill, end)))
+                .then(palette.rim(palette.edge, RoundedCornerShape(if (compact) 24.dp else 28.dp)))
+                .drawBehind { if (glow.value > 0) drawRect(Color.White, alpha = .3f * glow.value) }
+                // The card makes room for what is in it.
+                .animateContentSize(tween(ROOM))
+                .padding(20.dp, if (compact) 10.dp else 14.dp, 20.dp, if (!fills && player == null) (if (compact) 10.dp else 14.dp) else if (compact) 14.dp else 20.dp),
         ) {
-            if (onPass != null) Pill(say("Send to…"), fill = ink.copy(alpha = .12f), ink = ink) { onPass(shows.player) }
-            Pill(
-                if (slow) say("Moving it over") else moveLabel,
-                Modifier.weight(1f).then(Whole),
-                // Painted in the colour of where it goes.
-                fill = if (!there) p.toThere else if (tint != null) p.toHere else p.here,
-                ink = if (!there) p.onToThere else if (tint != null) p.onToHere else p.onHere,
-                enabled = canMove && !slow,
-            ) { if (!moving) onMove(shows.player) }
+            val press = remember { MutableInteractionSource() }
+            val names = @Composable { modifier: Modifier ->
+                Row(
+                    modifier.heightIn(min = 48.dp).then(
+                        if (more) Modifier.clickable(press, Ringed(12.dp), onClickLabel = say("More for {}", device), role = Role.Button) { opens = !opens } else Modifier,
+                    ),
+                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(24.dp).onGloballyPositioned {
+                            air.homes[name] = it.place()
+                            icon.at(it)
+                        },
+                        Alignment.Center,
+                    ) {
+                        if (guest != null && !begun) Guest(guest.art, ink)
+                        else Icon(painterResource(kindIcon(kind ?: if (isTablet) DeviceKind.TABLET else DeviceKind.PHONE)), null, Modifier.size(24.dp), ink)
+                    }
+                    Column(Modifier.weight(1f, false).animateContentSize(tween(ROOM))) {
+                        // Whoever needs large letters wants to read all of a long name.
+                        Txt(device, style = Type.title, color = ink, lines = if (device.length > 14 && LocalDensity.current.fontScale > 1.15f) 2 else 1, fits = true)
+                        val word = if (guest != null && !begun) if (there) say("Opening it there") else say("Opening it here")
+                        else if (fills || !online) status else status.ifEmpty { say("Nothing playing") }
+                        if (word.isNotEmpty() || near) Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                            if (word.isNotEmpty()) Txt(word, Modifier.weight(1f, false), Type.small, ink, 1)
+                            if (signal != null && word == status) Network(signal, ink)
+                            if (near) Icon(painterResource(R.drawable.ic_bluetooth), say("By Bluetooth"), Modifier.size(14.dp), ink)
+                        }
+                    }
+                    if (more) Icon(painterResource(R.drawable.ic_opens), null, Modifier.size(20.dp).graphicsLayer { rotationZ = 180 * tray }, ink)
+                }
+            }
+            val does = @Composable { modifier: Modifier ->
+                Row(modifier) {
+                    if (onAlong != null && !there) Round(
+                        R.drawable.ic_everywhere, if (along) say("Play it only here") else say("Play it on all devices"),
+                        if (along) fill else ink, solid = if (along) ink else null, onClick = onAlong,
+                    )
+                    if (onScreen != null) Round(
+                        if (there) R.drawable.ic_see else if (shown) R.drawable.ic_close else R.drawable.ic_show,
+                        if (there) say("See the screen of {}", device) else if (shown) say("Stop showing this screen") else say("Show this screen on another device"),
+                        ink, onClick = { onScreen(opening()) },
+                    )
+                    if (onFiles != null) Round(R.drawable.ic_up, say("Send files to {}", device), ink, onClick = onFiles)
+                }
+            }
+            // Below the name, and as far in as that. A single one has room beside it.
+            if (largeLetters && listOfNotNull(onAlong.takeIf { !there }, onScreen, onFiles).size > 1) Column {
+                names(Modifier.fillMaxWidth())
+                does(Modifier.offset(x = 24.dp))
+            } else Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                names(Modifier.weight(1f))
+                // The edge of the buttons reaches to the edge of the card.
+                does(Modifier.offset(x = 8.dp))
+            }
+            if (on != null && (holds || (opens && more))) Tray(
+                on, device, can, ink, fill, onCamera?.let { see -> { see(opening()) } }, along, onAlong,
+                Modifier.fades(opens && more) { tray },
+            )
+            if (shows != null) DisposableEffect(Unit) {
+                onDispose {
+                    front.forget()
+                    below.forget()
+                }
+            }
+            if (shows != null) On(
+                shows, on, device, readAt, volume, ink, fill, cover, words, Modifier.fades(plays) { if (plays) 1f else has },
+                Modifier.onGloballyPositioned(below::at).graphicsLayer {
+                    alpha = if (stay) 1f else (1f - arrival.value).coerceAtMost(1f)
+                    translationY = moved()
+                },
+                Modifier.graphicsLayer { alpha = dim },
+            ) {
+                if (onPass != null) Pill(say("Send to…"), fill = ink.copy(alpha = .12f), ink = ink) { onPass(shows.player) }
+                Pill(
+                    if (slow) say("Moving it over") else moveLabel,
+                    Modifier.weight(1f).then(Whole),
+                    // Painted in the colour of where it goes.
+                    fill = if (!there) p.toThere else if (tint != null) p.toHere else p.here,
+                    ink = if (!there) p.onToThere else if (tint != null) p.onToHere else p.onHere,
+                    enabled = canMove && !slow,
+                ) { if (!moving) onMove(shows.player) }
+            }
+            if (!plays && empty != null && fills) Column(Modifier.graphicsLayer { alpha = (1f - 3 * has).coerceAtLeast(0f) }) {
+                Spacer(Modifier.height(8.dp))
+                Txt(empty.first, style = Type.title, color = ink)
+                Spacer(Modifier.height(4.dp))
+                Txt(empty.second, color = ink)
+            }
         }
-        if (!plays && empty != null && fills) Column(Modifier.graphicsLayer { alpha = (1f - 3 * has).coerceAtLeast(0f) }) {
-            Spacer(Modifier.height(8.dp))
-            Txt(empty.first, style = Type.title, color = ink)
-            Spacer(Modifier.height(4.dp))
-            Txt(empty.second, color = ink)
+        val h = air.held
+        if (h != null && !h.given && !h.turns && h.from != name && online) {
+            Takes(h.over == name, ink, RoundedCornerShape(if (compact) 24.dp else 28.dp), Modifier.matchParentSize())
         }
     }
+}
+
+/** It is taken from there, to another device: a finger rests on it first, a mouse just pulls. */
+@Composable
+private fun Modifier.carries(air: Air, name: String, player: Player): Modifier {
+    val view = LocalView.current
+    val now by rememberUpdatedState(player)
+    return pointerInput(air, name) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val begun = if (down.type == PointerType.Mouse) awaitTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
+            else awaitLongPressOrCancellation(down.id)
+            if (begun == null || !air.lift(name, now)) return@awaitEachGesture
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            fun at(o: Offset) = (air.covers[name]?.topLeft ?: Offset.Zero) + o
+            var done = false
+            try {
+                air.carry(at(begun.position))
+                done = drag(begun.id) {
+                    it.consume()
+                    if (air.carry(at(it.position))) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+            } finally {
+                // What played there may have ended meanwhile, and the card is not there any more.
+                if (!done) air.held?.over = null
+                val to = air.drop()
+                if (to == "") Wunoo.continueHere(name, now.id)
+                else if (to != null) Wunoo.offer(Parcel.Playing(now, name.ifEmpty { null }), to)
+            }
+        }
+    }
+}
+
+/** Over the card of a device that could take what somebody holds. [over]: and would, if it were let go now. */
+@Composable
+private fun Takes(over: Boolean, ink: Color, shape: Shape, modifier: Modifier) {
+    val lit by animateFloatAsState(if (over) .2f else 0f, tween(160), label = "takes")
+    Spacer(modifier.clip(shape).drawBehind { drawRect(ink, alpha = lit) }.border(if (over) 5.dp else 2.dp, ink, shape))
 }
 
 /** Takes no more room once it is not [there], and is still seen for as much as it is [seen]. */

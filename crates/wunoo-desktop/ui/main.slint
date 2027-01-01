@@ -2,7 +2,7 @@ import { ScrollView, ListView } from "scroll.slint";
 import { Theme, Colours, Room, Seen, Follow, Reach, Txt, Fit, Icon, Btn, Choice, Field, Writer, Switch, Toggle, RoundBtn, PlayBtn, KindIcon } from "theme.slint";
 import { ScreenWindow, ShownWindow } from "screen.slint";
 import { TrayWindow, Berth, Sign } from "tray.slint";
-import { Air, Flyer, Dock, Card, Row } from "air.slint";
+import { Air, Flyer, Carried, Grip, Pane, Dock, Card, Row } from "air.slint";
 export { Theme, Colours, ScreenWindow, ShownWindow, TrayWindow, Berth, Sign, Air }
 
 export struct Media {
@@ -699,6 +699,9 @@ component Tile inherits Card {
     // As much as it could take, if nothing else played.
     in property <length> room;
     id: d.id;
+    title: d.name;
+    ready: d.online;
+    tone: ink;
     filled: d.online && d.has-media;
     runs: d.media.playing;
     // Those that are there share the room.
@@ -712,7 +715,7 @@ component Tile inherits Card {
     animate fill, low { duration: Theme.grand; }
     // What the button does that one points at.
     property <string> hint;
-    property <string> word: root.waits ? @tr("Opening it there") : hint;
+    property <string> word: root.waits ? @tr("Opening it there") : Air.held ? "" : hint;
     // What else can be done is in the menu then, so that the whole name can be read.
     property <bool> folds: Room.cuts(called.preferred-width, 222px);
     border-radius: 24px;
@@ -778,6 +781,7 @@ component Tile inherits Card {
                         ink: root.ink;
                         around: root.fill.mix(root.low, 0.5);
                     }
+                    Grip { id: d.id; ink: root.ink; media: d.media.id; art: d.media.art; has-art: d.media.has-art; changed has-hover => { root.hint = self.has-hover && !Air.held && root.width >= 400px ? @tr("Drag it to a device") : ""; } }
                 }
                 VerticalLayout {
                     x: 66px * (1 - body.k);
@@ -1080,6 +1084,9 @@ component Slab inherits Card {
     in property <bool> can-move;
     in property <bool> drop-target;
     callback move();
+    title: device;
+    ready: online;
+    tone: ink;
     runs: media.playing;
     property <bool> tinted: root.filled && media.has-tint;
     out property <color> ink: tinted ? white : !remote ? Theme.on-here : online ? Theme.on-idle : Theme.ink;
@@ -1103,7 +1110,7 @@ component Slab inherits Card {
 
     // What the button does that one points at.
     property <string> hint;
-    property <string> word: root.waits ? (remote ? @tr("Opening it there") : @tr("Opening it here")) : hint;
+    property <string> word: root.waits ? (remote ? @tr("Opening it there") : @tr("Opening it here")) : Air.held ? "" : hint;
     // As in the smaller card.
     property <bool> folds: Room.cuts(called.preferred-width, 246px);
 
@@ -1185,6 +1192,18 @@ component Slab inherits Card {
                     media: root.media;
                     ink: root.ink;
                     around: root.fill.mix(root.low, 0.5);
+                }
+                if root.can-move: Grip {
+                    x: place.x;
+                    y: place.y;
+                    width: place.width;
+                    height: place.height;
+                    id: root.id;
+                    ink: root.ink;
+                    media: root.media.id;
+                    art: root.media.art;
+                    has-art: root.media.has-art;
+                    changed has-hover => { root.hint = self.has-hover && !Air.held && root.width >= 400px ? @tr("Drag it to a device") : ""; }
                 }
             }
             VerticalLayout {
@@ -1644,6 +1663,7 @@ component NowPage inherits Rectangle {
     property <bool> has-alerts: Api.alerts.length > 0;
     init => { had-alerts = has-alerts; }
     changed has-alerts => { if (!has-alerts) { had-alerts = false; } }
+    if Room.narrow: Pane { }
 
     // One below the other, and all of it moves.
     if Room.narrow: flick := Flickable {
@@ -1675,6 +1695,7 @@ component NowPage inherits Rectangle {
             Rectangle {
                 vertical-stretch: 3;
                 min-height: 292px + Api.art-size;
+                Pane { }
                 HereSlab {
                     x: 0;
                     width: (parent.width - 6px) / 2;
@@ -3722,6 +3743,9 @@ export component MainWindow inherits Window {
     if sends > 0: SendSheet { t: root.sends; }
     if asks > 0: AskSheet { t: root.asks; who: Api.screen-asked != "" ? Api.screen-asked : root.who; }
     if Air.flies: Flyer { }
+    // Whoever holds a cover gets all that the pointer does. If that comes here, its card is gone.
+    if Air.held: TouchArea { changed has-hover => { if (self.has-hover) { Air.held = false; } } }
+    if Air.carried: Carried { }
 
     // Not over what is being written.
     Toast {
