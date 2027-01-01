@@ -3389,7 +3389,7 @@ msgid "Tap to click, two fingers to right-click or scroll. Hold, then move, to d
 msgstr "Toque para clicar, dois dedos para o botão direito ou deslizar. Mantenha premido e mova, para arrastar."
 
 msgid "Type on the computer"
-msgstr "Escreva no computador"
+msgstr "Escreva aqui"
 
 msgid "Next slide"
 msgstr "Diapositivo seguinte"

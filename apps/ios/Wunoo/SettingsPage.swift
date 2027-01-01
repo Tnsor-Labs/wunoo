@@ -4,11 +4,15 @@ import UserNotifications
 struct SettingsPage: View {
     @EnvironmentObject private var w: Wunoo
     @Environment(\.palette) private var p
+    @Environment(\.dynamicTypeSize) private var letters
     @State private var name = ""
     @State private var goes: Peer?
     @State private var alerts = false
 
     var body: some View {
+        // With such letters a name and a button beside each other would both be broken in two.
+        let large = letters.isAccessibilitySize
+        let row = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
         NavigationStack {
             Form {
                 Section {
@@ -17,14 +21,16 @@ struct SettingsPage: View {
                 .listRowBackground(p.surface)
                 Section {
                     ForEach(w.paired) { d in
-                        HStack(spacing: 14) {
-                            Image(systemName: kindIcon(d.kind)).frame(width: 28)
-                            VStack(alignment: .leading) {
-                                Text(d.name).font(.strong)
-                                Text(d.isOnline ? say("Connected") : say("Out of reach")).font(.little).foregroundStyle(p.muted)
+                        row {
+                            HStack(spacing: 14) {
+                                Image(systemName: kindIcon(d.kind)).frame(width: large ? 56 : 28)
+                                VStack(alignment: .leading) {
+                                    Text(d.name).font(.strong)
+                                    Text(d.isOnline ? say("Connected") : say("Out of reach")).font(.little).foregroundStyle(p.muted)
+                                }
                             }
-                            Spacer()
-                            Button(say("Remove"), role: .destructive) { goes = d }.foregroundStyle(p.danger).buttonStyle(.borderless)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Button(say("Remove"), role: .destructive) { goes = d }.foregroundStyle(p.danger).buttonStyle(.borderless).padding(.leading, large ? 70 : 0)
                         }
                     }
                     NavigationLink(say("Pair another device")) { Paper { PairPage(another: true) } }.font(.strong)

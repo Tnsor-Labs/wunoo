@@ -4,6 +4,7 @@ import SwiftUI
 struct TouchpadPage: View {
     @EnvironmentObject private var w: Wunoo
     @Environment(\.palette) private var p
+    @Environment(\.dynamicTypeSize) private var letters
     @State private var slides = false
     @State private var typed = ""
     @FocusState private var types: Bool
@@ -39,10 +40,13 @@ struct TouchpadPage: View {
         ZStack {
             RoundedRectangle(cornerRadius: 28, style: .continuous).fill(p.idle)
             Text(pc.isOnline ? say("Tap to click, two fingers to right-click or scroll. Hold, then move, to drag.") : say("{} is out of reach.", pc.name))
-                .multilineTextAlignment(.center).padding(32).foregroundStyle(p.onIdle).allowsHitTesting(false)
+                .multilineTextAlignment(.center).minimumScaleFactor(0.5).padding(letters.isAccessibilitySize ? 16 : 32).foregroundStyle(p.onIdle).allowsHitTesting(false)
             Pad { w.send($0, pc.id) }.accessibilityLabel(say("Move the pointer on {}", pc.name))
         }
-        HStack(spacing: 8) {
+        // With large letters there is no room for the keys beside what is typed.
+        let large = letters.isAccessibilitySize
+        let row = large ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        row {
             // It is typed there at once, and here it can still be seen.
             TextField(say("Type on the computer"), text: $typed, prompt: p.hint(say("Type on the computer"))).focused($types).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule())
@@ -52,8 +56,10 @@ struct TouchpadPage: View {
                     typed = ""
                     types = true
                 }
-            Button("Esc") { w.send(.keyPress(key: .escape), pc.id) }.buttonStyle(PillStyle(fill: p.raised, ink: p.ink))
-            Button("Tab") { w.send(.keyPress(key: .tab), pc.id) }.buttonStyle(PillStyle(fill: p.raised, ink: p.ink))
+            HStack(spacing: 8) {
+                Button("Esc") { w.send(.keyPress(key: .escape), pc.id) }.buttonStyle(PillStyle(fill: p.raised, ink: p.ink, wide: large))
+                Button("Tab") { w.send(.keyPress(key: .tab), pc.id) }.buttonStyle(PillStyle(fill: p.raised, ink: p.ink, wide: large))
+            }
         }
     }
 

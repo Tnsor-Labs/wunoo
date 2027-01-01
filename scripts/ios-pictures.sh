@@ -1,6 +1,7 @@
 #!/bin/bash
 # Pictures of all pages of the app for iPhones and iPads, with devices that are not there, in the simulator.
 #     scripts/ios-pictures.sh DIR [phone|small|tablet]       after scripts/ios-app.sh try
+# SPEAK is a language, such as pt-PT: then it is all the pages of the small one, where long words have the least room.
 # On the computers of GitHub a second simulator hardly answers, so each has one of its own there.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,7 +48,7 @@ one() {
         echo "$what $name"
     }
     for page in "$@"; do
-        words=(-AppleLanguages '(en)')
+        words=(-AppleLanguages "(${SPEAK:-en})")
         case $page in
             first) shot first SIMCTL_CHILD_WUNOO_PRETEND=first ;;
             code) shot code SIMCTL_CHILD_WUNOO_PRETEND=code ;;
@@ -62,7 +63,7 @@ one() {
                 shot "$page" SIMCTL_CHILD_WUNOO_PAGE="${page#strong-}"
                 within 60 xcrun simctl ui "$id" increase_contrast disabled || true ;;
             large-*)
-                words=(-AppleLanguages '(fr)')
+                words=(-AppleLanguages "(${SPEAK:-fr})")
                 within 60 xcrun simctl ui "$id" content_size accessibility-extra-large || true
                 shot "$page" SIMCTL_CHILD_WUNOO_PAGE="${page#large-}"
                 within 60 xcrun simctl ui "$id" content_size large || true ;;
@@ -75,9 +76,14 @@ one() {
     within 90 xcrun simctl shutdown "$id" || true
     rm -f "$dir/seen.log"
 }
-one phone "iPhone 16 Pro" now cover-now dark-now first code messages chat touchpad files settings fr-now strong-now strong-messages
-one small "iPhone SE (3rd generation)" now fr-files large-now large-files large-settings large-messages
-one tablet "iPad Air 11-inch (M2)" now first chat dark-files settings
+if [ -n "${SPEAK:-}" ]; then
+    only=small
+    one small "iPhone SE (3rd generation)" now first code messages chat touchpad files settings large-now large-touchpad large-files large-settings large-messages
+else
+    one phone "iPhone 16 Pro" now cover-now dark-now first code messages chat touchpad files settings fr-now strong-now strong-messages
+    one small "iPhone SE (3rd generation)" now fr-files large-now large-files large-settings large-messages
+    one tablet "iPad Air 11-inch (M2)" now first chat dark-files settings
+fi
 # One that is missing is no reason to stop, but many are.
 n=$(ls "$dir" | grep -c '^\(phone\|small\|tablet\)-')
 [ "$broken" = 0 ] || exit 1
