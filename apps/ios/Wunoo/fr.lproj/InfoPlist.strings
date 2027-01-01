@@ -1,4 +1,4 @@
 /* Made by scripts/words.py */
 "NSLocalNetworkUsageDescription" = "Pour trouver vos autres appareils sur ce réseau et leur parler.";
 "NSCameraUsageDescription" = "Pour lire le code que Wunoo affiche sur votre autre appareil.";
-"NSFaceIDUsageDescription" = "Pour prouver que c'est vous avant de déverrouiller d'ici un de vos autres appareils.";
+"NSFaceIDUsageDescription" = "Pour prouver que c’est vous avant de déverrouiller d’ici un de vos autres appareils.";

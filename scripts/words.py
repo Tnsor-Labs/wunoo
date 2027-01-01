@@ -94,10 +94,15 @@ def main():
         out = re.sub(r"\n{3,}", "\n\n", out).rstrip("\n") + "\n"
         none = [t for t in found if not old.get(t)]
         missing += len(none)
+        # French has them in every other sentence, and two kinds on one page look careless.
+        straight = [old[t] for t in found if re.search(r"\w'\w", old.get(t, ""))]
+        missing += len(straight)
         print(f"{f.name}: {len(found) - len(none)} of {len(found)}")
         if check:
             for t in none:
                 print(f"  missing: {t}")
+            for t in straight:
+                print(f"  ’ instead of ': {t}")
         elif out != f.read_text():
             f.write_text(out)
     # These are made of the others, so they are only to be brought up to date.

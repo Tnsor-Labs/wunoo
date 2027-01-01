@@ -1581,7 +1581,7 @@ msgid "There is no call that could show it"
 msgstr "Aucun appel ne peut le montrer"
 
 msgid "The desktop of this computer cannot add a monitor"
-msgstr "Le bureau de cet ordinateur ne peut pas ajouter d'écran"
+msgstr "Le bureau de cet ordinateur ne peut pas ajouter d’écran"
 
 msgid "Waiting for {} to open"
 msgstr "En attente de l’ouverture de {}"
@@ -3424,7 +3424,7 @@ msgid "Wunoo is busy. Try again in a moment."
 msgstr "Wunoo est occupé. Réessayez dans un instant."
 
 msgid "It goes over once {} is back and Wunoo is open here."
-msgstr "L'envoi se fera quand {} sera de retour et que Wunoo sera ouvert ici."
+msgstr "L’envoi se fera quand {} sera de retour et que Wunoo sera ouvert ici."
 
 #: apps/ios/Wunoo/App.swift
 msgid "Touchpad"
@@ -3432,23 +3432,23 @@ msgstr "Pavé tactile"
 
 #: apps/ios/Wunoo/FilesPage.swift
 msgid "Files you receive are in the app Files, under Wunoo."
-msgstr "Les fichiers reçus sont dans l'app Fichiers, sous Wunoo."
+msgstr "Les fichiers reçus sont dans l’app Fichiers, sous Wunoo."
 
 #: apps/ios/Wunoo/News.swift
 msgid "Messages of your other phones"
 msgstr "Messages de vos autres téléphones"
 
 msgid "Read them here, and answer. They stay on that phone, and nothing of them is kept here."
-msgstr "Lisez-les ici et répondez. Ils restent sur ce téléphone, et rien n'en est gardé ici."
+msgstr "Lisez-les ici et répondez. Ils restent sur ce téléphone, et rien n’en est gardé ici."
 
 msgid "No messages"
 msgstr "Aucun message"
 
 msgid "None of your devices is reachable right now."
-msgstr "Aucun de vos appareils n'est joignable pour le moment."
+msgstr "Aucun de vos appareils n’est joignable pour le moment."
 
 msgid "What comes in on your other devices is shown here."
-msgstr "Ce qui arrive sur vos autres appareils s'affiche ici."
+msgstr "Ce qui arrive sur vos autres appareils s’affiche ici."
 
 #: apps/ios/Wunoo/NowPage.swift
 msgid "Position"
@@ -3458,11 +3458,11 @@ msgid "Volume"
 msgstr "Volume"
 
 msgid "Copy a link or a text in any app, and send it from here to another device."
-msgstr "Copiez un lien ou un texte dans n'importe quelle app, et envoyez-le d'ici vers un autre appareil."
+msgstr "Copiez un lien ou un texte dans n’importe quelle app, et envoyez-le d’ici vers un autre appareil."
 
 #: apps/ios/Wunoo/PairPage.swift
 msgid "Allow the camera for Wunoo in the settings of this {}, or enter the link."
-msgstr "Autorisez l'appareil photo pour Wunoo dans les réglages de cet appareil ({}), ou saisissez le lien."
+msgstr "Autorisez l’appareil photo pour Wunoo dans les réglages de cet appareil ({}), ou saisissez le lien."
 
 #: apps/ios/Wunoo/SettingsPage.swift
 msgid "Look through the files of Wunoo on this {} from your other devices, and get them there."
@@ -3499,13 +3499,13 @@ msgstr "{} ne peut pas encore prêter son appareil photo"
 
 #: apps/harmony/entry/src/main/ets/pages/Index.ets
 msgid "Add your phone, your computer or a tablet, and they are one."
-msgstr "Ajoutez votre téléphone, votre ordinateur ou une tablette, et ils ne font plus qu'un."
+msgstr "Ajoutez votre téléphone, votre ordinateur ou une tablette, et ils ne font plus qu’un."
 
 msgid "What plays on your other devices can go on here."
 msgstr "Ce qui joue sur vos autres appareils peut continuer ici."
 
 msgid "Press the arrow on a device to send files to it. What it sends you is here."
-msgstr "Touchez la flèche d'un appareil pour lui envoyer des fichiers. Ce qu'il vous envoie s'affiche ici."
+msgstr "Touchez la flèche d’un appareil pour lui envoyer des fichiers. Ce qu’il vous envoie s’affiche ici."
 
 msgid "Show a code for another phone"
 msgstr "Afficher un code pour un autre téléphone"
@@ -3533,7 +3533,7 @@ msgid "Your devices find each other on your own network, and talk to each other 
 msgstr "Vos appareils se trouvent sur votre propre réseau et se parlent directement."
 
 msgid "Another device can then hear you, when you talk to it from here."
-msgstr "Un autre appareil pourra alors vous entendre quand vous lui parlez d'ici."
+msgstr "Un autre appareil pourra alors vous entendre quand vous lui parlez d’ici."
 
 #: apps/ios/Wunoo/Siri.swift
 msgid "Device"
@@ -3543,7 +3543,7 @@ msgid "Ring a device"
 msgstr "Faire sonner un appareil"
 
 msgid "Makes one of your other devices ring until somebody finds it."
-msgstr "Fait sonner un de vos autres appareils jusqu'à ce que quelqu'un le trouve."
+msgstr "Fait sonner un de vos autres appareils jusqu’à ce que quelqu’un le trouve."
 
 msgid "Pause everything"
 msgstr "Tout mettre en pause"
@@ -3562,4 +3562,4 @@ msgid "To read the code that Wunoo shows on your other device."
 msgstr "Pour lire le code que Wunoo affiche sur votre autre appareil."
 
 msgid "To prove that it is you before one of your other devices is unlocked from here."
-msgstr "Pour prouver que c'est vous avant de déverrouiller d'ici un de vos autres appareils."
+msgstr "Pour prouver que c’est vous avant de déverrouiller d’ici un de vos autres appareils."

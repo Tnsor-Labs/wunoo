@@ -121,7 +121,10 @@ private struct OwnCode: View {
         ZStack {
             // Always dark on white, as many cameras read no other.
             RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.white)
-            if let dots { Image(uiImage: dots).interpolation(.none).resizable().scaledToFit().padding(28) }
+            if let dots { Image(uiImage: dots).interpolation(.none).resizable().scaledToFit().padding(28) } else {
+                // An empty field would look as if there were nothing to wait for. It is white in the dark, too.
+                ProgressView().controlSize(.large).tint(.black)
+            }
         }
         .aspectRatio(1, contentMode: .fit).frame(maxWidth: 320).frame(maxWidth: .infinity)
         .accessibilityElement().accessibilityLabel(say("The code for the other phone")).accessibilityAddTraits(.isImage)
@@ -129,6 +132,9 @@ private struct OwnCode: View {
             guard phase != .background else { return dots = nil }
             while !Task.isCancelled {
                 dots = w.ownLink().flatMap(drawn)
+                #if DEBUG
+                if Wunoo.pretends && dots != nil { FileHandle.standardError.write(Data("drawn\n".utf8)) }
+                #endif
                 // Right after the start there is none yet.
                 try? await Task.sleep(for: .seconds(dots == nil ? 0.3 : 9 * 60))
             }

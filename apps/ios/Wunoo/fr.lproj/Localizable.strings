@@ -1,7 +1,7 @@
 /* Made by scripts/words.py */
 "Device" = "Appareil";
 "Ring a device" = "Faire sonner un appareil";
-"Makes one of your other devices ring until somebody finds it." = "Fait sonner un de vos autres appareils jusqu'à ce que quelqu'un le trouve.";
+"Makes one of your other devices ring until somebody finds it." = "Fait sonner un de vos autres appareils jusqu’à ce que quelqu’un le trouve.";
 "Pause everything" = "Tout mettre en pause";
 "Pauses what plays on all your other devices." = "Met en pause ce qui joue sur tous vos autres appareils.";
 "Continue here" = "Continuer ici";

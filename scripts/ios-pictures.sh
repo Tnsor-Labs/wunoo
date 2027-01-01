@@ -9,7 +9,7 @@ app=target/ios/Wunoo.app
 runtime=$(scripts/ios-runtime.sh)
 # At most so many seconds. A simulator can stop to answer, and then it never does again.
 within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-wanted=0
+wanted=0; broken=0
 one() {
     local what=$1 kind=$2 id words page
     shift 2
@@ -37,6 +37,11 @@ one() {
         env SIMCTL_CHILD_WUNOO_PRETEND=1 "$@" perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl launch --stderr="$dir/seen.log" "$id" app.wunoo "${words[@]}" > /dev/null || { echo "$what $name does not begin"; return 0; }
         # It says when its first page is there.
         for _ in $(seq 60); do grep -q seen "$dir/seen.log" && break; sleep 0.5; done
+        # Without its code that page is of no use. It may take a moment, but it has to come.
+        if [ "$name" = code ]; then
+            for _ in $(seq 120); do grep -q drawn "$dir/seen.log" && break; sleep 0.5; done
+            grep -q drawn "$dir/seen.log" || { echo "$what $name has no code on it"; broken=1; }
+        fi
         sleep 1
         within 60 xcrun simctl io "$id" screenshot "$dir/$what-$name.png" 2> /dev/null || { echo "$what $name cannot be seen"; return 0; }
         echo "$what $name"
@@ -75,4 +80,5 @@ one small "iPhone SE (3rd generation)" now fr-files large-now large-files large-
 one tablet "iPad Air 11-inch (M2)" now first chat dark-files settings
 # One that is missing is no reason to stop, but many are.
 n=$(ls "$dir" | grep -c '^\(phone\|small\|tablet\)-')
+[ "$broken" = 0 ] || exit 1
 [ "$n" -ge $((wanted * 3 / 4)) ] || { echo "only $n pictures of $wanted"; exit 1; }
