@@ -114,6 +114,7 @@ fun SendSheet(s: WunooState, keys: FocusRequester = remember { FocusRequester() 
                 .focusRequester(keys).focusGroup()
                 .clip(shape)
                 .background(p.ground)
+                .then(p.rim(p.edge, shape))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(rememberScrollState())
                 .then(if (wide) Modifier else Modifier.navigationBarsPadding())
@@ -126,6 +127,7 @@ fun SendSheet(s: WunooState, keys: FocusRequester = remember { FocusRequester() 
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                         .background(if (d.isOnline) p.idle else p.surface)
+                        .then(p.rim(p.edge, RoundedCornerShape(22.dp)))
                         .clickable(open, role = Role.Button) { Wunoo.chosen(d.id) }
                         .heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 12.dp),
                     Arrangement.spacedBy(14.dp),

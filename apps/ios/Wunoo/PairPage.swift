@@ -96,7 +96,7 @@ struct PairPage: View {
         Text(say("No camera, or nothing found? Enter the other device's address or link.")).foregroundStyle(p.muted)
         HStack(spacing: 8) {
             TextField("192.168.1.20", text: $typed, prompt: p.hint("192.168.1.20")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule()).onSubmit(connect)
+                .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule()).rim(Capsule()).onSubmit(connect)
             Button(say("Connect"), action: connect).buttonStyle(PillStyle(fill: p.here, ink: p.onHere)).disabled(typed.isEmpty)
         }
     }

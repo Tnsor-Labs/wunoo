@@ -109,7 +109,7 @@ fun TouchpadScreen(s: WunooState, modifier: Modifier = Modifier) {
         }
         if (slides) return@Column Slides(name, online)
         Box(
-            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.idle)
+            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.idle).then(p.rim(p.edge, RoundedCornerShape(28.dp)))
                 .pointerInput(online) { if (online) gestures(density, haptic::performHapticFeedback, ::click) },
         ) {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
@@ -164,7 +164,7 @@ private fun ColumnScope.Slides(name: String, online: Boolean) {
     }
     val hints = !onItsSide || !largeLetters
     val next = @Composable { at: Modifier -> Column(
-        at.clip(RoundedCornerShape(28.dp)).background(p.idle)
+        at.clip(RoundedCornerShape(28.dp)).background(p.idle).then(p.rim(p.edge, RoundedCornerShape(28.dp)))
             .clickable(online, say("Next slide"), Role.Button) { turn(SpecialKey.RIGHT) }.padding(20.dp),
     ) {
         Txt(time(seconds * 1000), style = Type.display, color = p.onIdle)
@@ -173,7 +173,7 @@ private fun ColumnScope.Slides(name: String, online: Boolean) {
         if (hints) Txt(say("Tap anywhere here, or press volume down."), color = p.onIdle)
     } }
     val before = @Composable { at: Modifier -> Column(
-        at.clip(RoundedCornerShape(28.dp)).background(p.surface)
+        at.clip(RoundedCornerShape(28.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(28.dp)))
             .clickable(online, say("Slide before"), Role.Button) { turn(SpecialKey.LEFT) }.padding(20.dp),
         Arrangement.Bottom,
     ) {
@@ -281,7 +281,7 @@ fun Typing(hint: String, modifier: Modifier, enabled: Boolean, write: (String) -
         }),
         decorationBox = { field ->
             Box(
-                Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(horizontal = 18.dp, vertical = 13.dp),
+                Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(24.dp))).padding(horizontal = 18.dp, vertical = 13.dp),
                 Alignment.CenterStart,
             ) {
                 if (value.text == guard) Txt(hint, color = p.muted, fits = true, one = true)

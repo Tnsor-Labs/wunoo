@@ -138,10 +138,23 @@ struct Gives: ButtonStyle {
     }
 }
 
+/// For whoever needs to see where things end: a line around what has a place of its own.
+private struct Rim<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let ink: Color?
+    @Environment(\.palette) private var p
+
+    func body(content: Content) -> some View {
+        content.overlay { if p.strong { shape.strokeBorder(ink ?? p.ink, lineWidth: 1).allowsHitTesting(false) } }
+    }
+}
+
 extension View {
+    func rim(_ shape: some InsettableShape, _ ink: Color? = nil) -> some View { modifier(Rim(shape: shape, ink: ink)) }
+
     func slab(_ fill: some ShapeStyle, _ ink: Color) -> some View {
         frame(maxWidth: .infinity, alignment: .leading).background(fill, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .foregroundStyle(ink)
+            .rim(RoundedRectangle(cornerRadius: 28, style: .continuous)).foregroundStyle(ink)
     }
 }
 

@@ -31,7 +31,7 @@ struct FilesPage: View {
                                 Image(systemName: "arrow.up.to.line").font(.system(size: 18))
                             }
                             .font(.strong).padding(.horizontal, 16).padding(.vertical, 6).frame(minHeight: 48)
-                            .background(p.onIdle.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .background(p.onIdle.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous)).rim(RoundedRectangle(cornerRadius: 18, style: .continuous), p.onIdle)
                         }
                         .buttonStyle(Gives())
                     }
@@ -122,7 +122,7 @@ private struct FolderPage: View {
             }
             .padding(.horizontal, 8)
             TextField(say("Find a file or folder"), text: $find, prompt: p.hint(say("Find a file or folder"))).submitLabel(.search).autocorrectionDisabled()
-                .padding(.horizontal, 18).frame(minHeight: 46).background(p.surface, in: Capsule()).padding(.horizontal, 16).padding(.vertical, 8)
+                .padding(.horizontal, 18).frame(minHeight: 46).background(p.surface, in: Capsule()).rim(Capsule()).padding(.horizontal, 16).padding(.vertical, 8)
                 .task(id: find) {
                     // Not for each letter.
                     try? await Task.sleep(for: .milliseconds(300))

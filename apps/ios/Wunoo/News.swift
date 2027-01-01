@@ -266,7 +266,7 @@ private struct ChatView: View {
             if chat.reply != nil {
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField(say("Message"), text: $text, prompt: p.hint(say("Message")), axis: .vertical).lineLimit(1...5)
-                        .padding(.horizontal, 18).padding(.vertical, 12).background(p.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .padding(.horizontal, 18).padding(.vertical, 12).background(p.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous)).rim(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     Round(icon: "arrow.up", label: say("Send"), ink: p.onHere, solid: p.here) {
                         w.news.answer(chat, text.trimmingCharacters(in: .whitespacesAndNewlines))
                         text = ""
@@ -288,7 +288,7 @@ private struct ChatView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(edge != nil ? p.surface : who == nil ? p.here : p.idle, in: shape)
-        .overlay { if let edge { shape.strokeBorder(edge, lineWidth: 2) } }
+        .rim(shape).overlay { if let edge { shape.strokeBorder(edge, lineWidth: 2) } }
         .foregroundStyle(edge != nil ? p.ink : who == nil ? p.onHere : p.onIdle)
         .frame(maxWidth: 520, alignment: who == nil ? .trailing : .leading)
         .frame(maxWidth: .infinity, alignment: who == nil ? .trailing : .leading)

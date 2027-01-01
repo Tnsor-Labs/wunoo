@@ -184,7 +184,7 @@ fun WishSheet(s: WunooState, open: Boolean, pages: List<Can>, begins: String = "
             Modifier.widthIn(max = 560.dp).fillMaxWidth()
                 .graphicsLayer { translationY = -rise.value * 24.dp.toPx(); alpha = 1 - rise.value }
                 .semantics { paneTitle = say("Just type") }
-                .clip(RoundedCornerShape(28.dp)).background(p.ground)
+                .clip(RoundedCornerShape(28.dp)).background(p.ground).then(p.rim(p.edge, RoundedCornerShape(28.dp)))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(10.dp),
             Arrangement.spacedBy(6.dp),

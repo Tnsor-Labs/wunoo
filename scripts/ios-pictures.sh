@@ -60,7 +60,8 @@ one() {
             cover-*) shot "$page" SIMCTL_CHILD_WUNOO_COVER=1 SIMCTL_CHILD_WUNOO_PAGE="${page#cover-}" ;;
             strong-*)
                 within 60 xcrun simctl ui "$id" increase_contrast enabled || true
-                shot "$page" SIMCTL_CHILD_WUNOO_PAGE="${page#strong-}"
+                if [ "$page" = strong-chat ]; then shot "$page" SIMCTL_CHILD_WUNOO_PAGE=messages SIMCTL_CHILD_WUNOO_CHAT=1
+                else shot "$page" SIMCTL_CHILD_WUNOO_PAGE="${page#strong-}"; fi
                 within 60 xcrun simctl ui "$id" increase_contrast disabled || true ;;
             large-*)
                 words=(-AppleLanguages "(${SPEAK:-fr})")
@@ -80,7 +81,7 @@ if [ -n "${SPEAK:-}" ]; then
     only=small
     one small "iPhone SE (3rd generation)" now first code messages chat touchpad files settings large-now large-touchpad large-files large-settings large-messages
 else
-    one phone "iPhone 16 Pro" now cover-now dark-now first code messages chat touchpad files settings fr-now strong-now strong-messages
+    one phone "iPhone 16 Pro" now cover-now dark-now first code messages chat touchpad files settings fr-now strong-now strong-messages strong-chat strong-touchpad strong-files
     one small "iPhone SE (3rd generation)" now fr-files large-now large-files large-settings large-messages
     one tablet "iPad Air 11-inch (M2)" now first chat dark-files settings
 fi

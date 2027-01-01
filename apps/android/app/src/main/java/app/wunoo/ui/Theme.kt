@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -122,8 +123,8 @@ data class Palette(
     /** Somebody needs what is written, and where things end, to stand out more. */
     val strong: Boolean,
 ) {
-    /** Around what can be pressed, for them. */
-    fun rim(ink: Color) = if (strong) Modifier.border(1.dp, ink, CircleShape) else Modifier
+    /** Around what can be pressed, and what has a place of its own, for them. */
+    fun rim(ink: Color = edge, shape: Shape = CircleShape) = if (strong) Modifier.border(1.dp, ink, shape) else Modifier
 }
 
 /**

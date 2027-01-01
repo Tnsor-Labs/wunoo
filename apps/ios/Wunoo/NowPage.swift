@@ -179,11 +179,12 @@ private struct Track: View {
     let active: Bool
     let change: (Double) -> Void
     let done: (Double) -> Void
+    @Environment(\.palette) private var p
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(ink.opacity(0.2))
+                Capsule().fill(ink.opacity(p.strong ? 0.5 : 0.2))
                 Capsule().fill(ink).frame(width: max(5, g.size.width * min(max(value, 0), 1)))
             }
             .frame(height: 5).frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -208,7 +209,7 @@ private struct Loud: View {
                 ink.opacity(0.22).frame(width: g.size.width * CGFloat(percent) / 100)
                 Image(systemName: percent == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill").padding(.leading, 18)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).rim(RoundedRectangle(cornerRadius: 18, style: .continuous), ink).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 8).onChanged { change(Int(min(max($0.location.x / max(g.size.width, 1), 0), 1) * 100)) })
         }
         .frame(height: 46)

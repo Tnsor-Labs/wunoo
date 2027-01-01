@@ -92,7 +92,7 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
     val roomy = roomy
     val begin: LazyListScope.() -> Unit = {
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.idle).padding(20.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.idle).then(p.rim(p.edge, RoundedCornerShape(28.dp))).padding(20.dp)) {
                 Txt(if (only != null) say("Send to {}", only.name) else say("Send to any device"), style = Type.title, color = p.onIdle)
                 Txt(
                     when {
@@ -113,7 +113,7 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
         s.copied?.takeIf { c -> s.online.any { it.id == c.on } }?.let { c ->
             item(key = "copied") {
                 Row(
-                    Modifier.animateItem().fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).padding(18.dp, 8.dp, 8.dp, 8.dp),
+                    Modifier.animateItem().fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(24.dp))).padding(18.dp, 8.dp, 8.dp, 8.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -211,7 +211,7 @@ private fun Browser(f: WunooState.Folder, away: Boolean, changes: Boolean?, modi
         }
         Field(typed, say("Find a file or folder"), Modifier.fillMaxWidth().padding(top = 8.dp), onDone = { focus.clearFocus(); Wunoo.findInFolder(typed) }) { typed = it }
         if (lends && !away && name.isEmpty() && f.find.isEmpty()) Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).padding(18.dp, 8.dp, 8.dp, 8.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(24.dp))).padding(18.dp, 8.dp, 8.dp, 8.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

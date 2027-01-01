@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -283,7 +284,9 @@ private fun Tabs(tab: Tab, side: Boolean, wish: () -> Unit, choose: (Tab) -> Uni
         val n = Tab.entries.size
         val part = if (side) Size(size.width, size.height / n) else Size(size.width / n, size.height)
         val x = if (side) 0f else if (layoutDirection == LayoutDirection.Rtl) size.width - part.width * (at + 1) else part.width * at
-        drawRoundRect(p.surface, Offset(x, if (side) part.height * at else 0f), part, CornerRadius(18.dp.toPx()))
+        val from = Offset(x, if (side) part.height * at else 0f)
+        drawRoundRect(p.surface, from, part, CornerRadius(18.dp.toPx()))
+        if (p.strong) drawRoundRect(p.edge, from, part, CornerRadius(18.dp.toPx()), Stroke(1.dp.toPx()))
     }
 
     // The longest name says how large all of them are.

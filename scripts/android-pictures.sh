@@ -60,6 +60,22 @@ for size in "phone 1080x2400 420 1.0" "small 720x1280 320 1.3" "large 720x1600 3
     take "$1-call" call-rings 0 no
     take "$1-call-here" call-here 0 no
 done
+# For whoever asked Android for more contrast: nothing may be without an edge. Android 14 has a wish of its own for it.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then more=contrast_level; else more=high_text_contrast_enabled; fi
+dpi=420
+adb shell wm size 1080x2400; adb shell wm density 420; adb shell settings put system font_scale 1.0
+adb shell settings put secure "$more" 1
+sleep 2
+for dark in no yes; do
+    [ $dark = no ] && name=strong || name=strong-dark
+    take $name-now several 0 $dark
+    take $name-send send 0 $dark
+    take $name-wish several 0 $dark desk
+    take $name-touchpad several 1 $dark
+    take $name-files several 2 $dark
+    take $name-settings several 3 $dark
+done
+adb shell settings delete secure "$more" >/dev/null
 # DeX, or another large screen: nothing may be pulled wide there.
 dpi=160
 adb shell wm size 1920x1080; adb shell wm density 160; adb shell settings put system font_scale 1.0

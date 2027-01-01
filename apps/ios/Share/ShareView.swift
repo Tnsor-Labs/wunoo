@@ -262,7 +262,7 @@ private struct SharePage: View {
                     if chosen { p.there.frame(width: g.size.width * parcel.far).animation(.linear(duration: 0.2), value: parcel.far) }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).foregroundStyle(on ? p.onIdle : p.ink)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).rim(RoundedRectangle(cornerRadius: 24, style: .continuous)).foregroundStyle(on ? p.onIdle : p.ink)
         }
         .buttonStyle(Gives()).disabled(parcel.what == nil || parcel.to != nil || (!on && !waits)).opacity(parcel.to != nil && !chosen ? 0.4 : 1)
     }

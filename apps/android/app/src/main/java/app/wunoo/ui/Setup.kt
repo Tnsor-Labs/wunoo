@@ -185,7 +185,7 @@ fun PairScreen(
         // Such a screen is seldom held up to another one. It is rather the one that shows a code, as a computer does.
         if (roomy) Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(40.dp)) {
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(p.surface).padding(28.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(28.dp))).padding(28.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
             ) {
                 show()
@@ -260,7 +260,7 @@ fun Field(value: String, hint: String, modifier: Modifier = Modifier, onDone: ()
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { field ->
-            Box(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(horizontal = 18.dp, vertical = 13.dp)) {
+            Box(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(24.dp))).padding(horizontal = 18.dp, vertical = 13.dp)) {
                 if (value.isEmpty()) Txt(hint, color = p.muted, lines = 1)
                 field()
             }
@@ -378,7 +378,7 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
         // First what does not work yet without a yes. The rest is there already, or up to whoever wants it.
         val (waiting, others) = all.partition { (a, on) -> !on && !a.extra }
         if (waiting.isNotEmpty()) Column(
-            Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.surface).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(28.dp))).padding(horizontal = 20.dp, vertical = 16.dp),
             Arrangement.spacedBy(6.dp),
         ) {
             Txt(say("Waiting for your OK"), style = Type.title)

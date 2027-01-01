@@ -45,7 +45,7 @@ struct TouchpadPage: View {
 
     @ViewBuilder private func pad(_ pc: Peer) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(p.idle)
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(p.idle).rim(RoundedRectangle(cornerRadius: 28, style: .continuous))
             Text(pc.isOnline ? say("Tap to click, two fingers to right-click or scroll. Hold, then move, to drag.") : say("{} is out of reach.", pc.name))
                 .multilineTextAlignment(.center).minimumScaleFactor(0.5).padding(letters.isAccessibilitySize ? 16 : 32).foregroundStyle(p.onIdle).allowsHitTesting(false)
             Pad { w.send($0, pc.id) }.accessibilityLabel(say("Move the pointer on {}", pc.name))
@@ -56,7 +56,7 @@ struct TouchpadPage: View {
         row {
             // It is typed there at once, and here it can still be seen.
             TextField(say("Type on the computer"), text: $typed, prompt: p.hint(say("Type on the computer"))).focused($types).autocorrectionDisabled().textInputAutocapitalization(.never)
-                .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule())
+                .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule()).rim(Capsule())
                 .onChange(of: typed) { [typed] now in changed(typed, now, pc) }
                 .onSubmit {
                     w.send(.keyPress(key: .enter), pc.id)
@@ -98,7 +98,7 @@ struct TouchpadPage: View {
                 Image(systemName: "chevron.forward").font(.system(size: 44, weight: .semibold))
                 Text(say("Next slide")).font(.heading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).background(p.idle, in: RoundedRectangle(cornerRadius: 28, style: .continuous)).foregroundStyle(p.onIdle)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(p.idle, in: RoundedRectangle(cornerRadius: 28, style: .continuous)).rim(RoundedRectangle(cornerRadius: 28, style: .continuous)).foregroundStyle(p.onIdle)
         }
         .buttonStyle(Gives())
     }

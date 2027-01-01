@@ -306,7 +306,7 @@ private fun CallLine(
     val p = palette
     val fill by animateColorAsState(if (here) p.here else p.there, tween(300), label = "fill")
     val ink = if (here) p.onHere else p.onThere
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(fill).clickable(open != null) { open?.invoke() }.padding(16.dp, 12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(fill).then(palette.rim(palette.edge, RoundedCornerShape(28.dp))).clickable(open != null) { open?.invoke() }.padding(16.dp, 12.dp)) {
         Row(Modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_call), null, Modifier.size(24.dp), ink)
             Column(Modifier.weight(1f)) {
@@ -502,6 +502,7 @@ private fun Slab(
             }
             .graphicsLayer { (1 + .015f * glow.value).let { scaleX = it; scaleY = it } }
             .clip(RoundedCornerShape(if (compact) 24.dp else 28.dp)).background(Brush.verticalGradient(listOf(fill, end)))
+            .then(palette.rim(palette.edge, RoundedCornerShape(if (compact) 24.dp else 28.dp)))
             .drawBehind { if (glow.value > 0) drawRect(Color.White, alpha = .3f * glow.value) }
             // The card makes room for what is in it.
             .animateContentSize(tween(ROOM))
@@ -902,7 +903,7 @@ private fun Timeline(player: Player, device: String, position: Long, hold: Mutab
             Alignment.CenterStart,
         ) {
             val part = position.toFloat() / total.coerceAtLeast(1)
-            Box(Modifier.fillMaxWidth().height(if (dragging) 8.dp else 4.dp).clip(CircleShape).background(ink.copy(alpha = .22f))) {
+            Box(Modifier.fillMaxWidth().height(if (dragging) 8.dp else 4.dp).clip(CircleShape).background(ink.copy(alpha = if (palette.strong) .5f else .22f))) {
                 Box(Modifier.fillMaxWidth(part).fillMaxHeight().background(ink))
             }
         }
@@ -961,7 +962,7 @@ private fun Volume(on: String, device: String, percent: Int, ink: Color, modifie
     }
     val shown = held ?: (percent / 100f)
     Box(
-        modifier.clip(CircleShape).background(ink.copy(alpha = .12f))
+        modifier.clip(CircleShape).background(ink.copy(alpha = .12f)).then(palette.rim(ink))
             .semantics {
                 contentDescription = say("Volume of {}", device)
                 progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
