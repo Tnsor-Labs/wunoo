@@ -1,6 +1,17 @@
 package app.wunoo.ui
 
 import app.wunoo.say
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import uniffi.wunoo.Peer
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.aspectRatio
@@ -367,16 +378,16 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
         then = null
     }
 
-    val allowed = @Composable {
-        fun allow(a: Ability): Unit = when (val ask = a.ask) {
-            is Ask.Permissions -> request.launch(arrayOf(*ask.names))
-            is Ask.Tap -> ask.yes()
-            is Ask.Screen -> runCatching { context.startActivity(ask.intent(context)) }
-                .getOrElse { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-        }
-        val all = abilities.filter { it.exists(context) }.map { it to remember(visit, s, it) { it.on(context) } }
-        // First what does not work yet without a yes. The rest is there already, or up to whoever wants it.
-        val (waiting, others) = all.partition { (a, on) -> !on && !a.extra }
+    fun allow(a: Ability): Unit = when (val ask = a.ask) {
+        is Ask.Permissions -> request.launch(arrayOf(*ask.names))
+        is Ask.Tap -> ask.yes()
+        is Ask.Screen -> runCatching { context.startActivity(ask.intent(context)) }
+            .getOrElse { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+    val all = abilities.filter { it.exists(context) }.map { it to remember(visit, s, it) { it.on(context) } }
+    // First what does not work yet without a yes. The rest is there already, or up to whoever wants it.
+    val (waiting, others) = all.partition { (a, on) -> !on && !a.extra }
+    val waits = @Composable {
         if (waiting.isNotEmpty()) Column(
             Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.surface).then(p.rim(p.edge, RoundedCornerShape(28.dp))).padding(horizontal = 20.dp, vertical = 16.dp),
             Arrangement.spacedBy(6.dp),
@@ -387,6 +398,8 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
                 Pill(label, Modifier.semantics { contentDescription = "$label: ${a.title}" }, p.here, p.onHere) { allow(a) }
             }
         }
+    }
+    val allowed = @Composable {
         Txt(say("What your devices can do"), Modifier.padding(top = 12.dp, bottom = 4.dp), Type.title)
         for ((a, on) in others) {
             val end = a.end
@@ -459,24 +472,12 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
     val roomy = roomy
     val devices = @Composable {
         Txt(say("Devices"), Modifier.padding(top = if (roomy) 12.dp else 16.dp, bottom = 4.dp), Type.title)
-        for (d in s.paired) {
-            var sure by remember(d.id) { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Txt(d.name, style = Type.strong, lines = 1)
-                    Txt(if (d.bluetooth) say("Connected by Bluetooth") else if (d.status == PeerStatus.CONNECTED) say("Connected") else say("Out of reach"), style = Type.small, color = p.muted)
-                }
-                Pill(say("Ring"), fill = p.surface, icon = R.drawable.ic_bell, enabled = d.status == PeerStatus.CONNECTED) {
-                    Wunoo.send(uniffi.wunoo.Msg.Ring(true), d.id)
-                }
-                Pill(if (sure) say("From all?") else say("Remove"), fill = p.surface, ink = p.danger) { if (sure) Wunoo.unpair(d.id) else sure = true }
-            }
-        }
+        for (d in s.paired) key(d.id) { Known(d) }
         Pill(say("Pair another device"), Modifier.padding(vertical = 8.dp), p.surface, onClick = onPair)
 
         Txt(say("This {}'s name", mine), Modifier.padding(top = 16.dp, bottom = 4.dp), Type.title)
         var name by remember(s.name) { mutableStateOf(s.name) }
-        Row(Modifier.padding(bottom = 32.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Field(name, say("Name"), Modifier.weight(1f), { Wunoo.setName(name) }) { name = it }
             Pill(say("Save"), fill = p.surface, enabled = name.isNotBlank() && name != s.name) { Wunoo.setName(name) }
         }
@@ -485,16 +486,20 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
     val page = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
     // Beside each other the devices are at the top, too.
     if (roomy) Row(page, Arrangement.spacedBy(48.dp)) {
-        Column(Modifier.weight(1f).padding(bottom = 32.dp), Arrangement.spacedBy(6.dp)) { allowed() }
+        Column(Modifier.weight(1f).padding(bottom = 32.dp), Arrangement.spacedBy(6.dp)) {
+            waits()
+            allowed()
+        }
         Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
             devices()
             elsewhere()
             Spacer(Modifier.height(32.dp))
         }
-    } else Column(page.wrapContentWidth(Alignment.Start).widthIn(max = 640.dp), Arrangement.spacedBy(6.dp)) {
+    } else Column(page.wrapContentWidth(Alignment.Start).widthIn(max = 640.dp).padding(bottom = 32.dp), Arrangement.spacedBy(6.dp)) {
+        waits()
+        devices()
         allowed()
         elsewhere()
-        devices()
     }
 }
 
@@ -537,5 +542,46 @@ private fun Choice(title: String, what: String, on: Boolean, set: (Boolean) -> U
                 checkedTrackColor = p.here, checkedThumbColor = p.onHere, uncheckedTrackColor = Color.Transparent, uncheckedBorderColor = p.edge, uncheckedThumbColor = p.edge,
             ),
         )
+    }
+}
+
+/** One of the other devices. It opens like a card, and in it one parts with it. */
+@Composable
+private fun Known(d: Peer) {
+    val p = palette
+    var opens by remember { mutableStateOf(false) }
+    var sure by remember { mutableStateOf(false) }
+    val tray by animateFloatAsState(if (opens) 1f else 0f, tween(220), label = "tray")
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(p.surface).then(p.rim(p.edge, shape)).animateContentSize(tween(220)).padding(12.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = say("More for {}", d.name), role = Role.Button) {
+                    opens = !opens
+                    sure = false
+                }.heightIn(min = 48.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                // With large letters the name needs the room.
+                if (!largeLetters) Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(p.raised), Alignment.Center) {
+                    Icon(painterResource(kindIcon(d.kind)), null, Modifier.size(24.dp), if (d.isOnline) p.ink else p.muted)
+                }
+                Column(Modifier.weight(1f, false)) {
+                    Txt(d.name, style = Type.strong, lines = 1)
+                    Txt(if (d.bluetooth) say("Connected by Bluetooth") else if (d.status == PeerStatus.CONNECTED) say("Connected") else say("Out of reach"), style = Type.small, color = p.muted)
+                }
+                Icon(painterResource(R.drawable.ic_opens), null, Modifier.size(20.dp).graphicsLayer { rotationZ = 180 * tray }, p.ink)
+            }
+            if (d.status == PeerStatus.CONNECTED) {
+                val whom = say("Ring {}", d.name)
+                val rings = { Wunoo.send(uniffi.wunoo.Msg.Ring(true), d.id) }
+                // A bell is understood without words, and in some languages they are long.
+                if (largeLetters || !roomy) Round(R.drawable.ic_bell, whom, p.ink, solid = p.raised) { rings() }
+                else Pill(say("Ring"), Modifier.semantics { contentDescription = whom }, icon = R.drawable.ic_bell) { rings() }
+            }
+        }
+        if (opens) Pill(if (sure) say("From all your devices?") else say("Remove"), Modifier.padding(top = 8.dp), ink = p.danger) {
+            if (sure) Wunoo.unpair(d.id) else sure = true
+        }
     }
 }

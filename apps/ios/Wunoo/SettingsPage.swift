@@ -12,7 +12,6 @@ struct SettingsPage: View {
     var body: some View {
         // With such letters a name and a button beside each other would both be broken in two.
         let large = letters.isAccessibilitySize
-        let row = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
         NavigationStack {
             Form {
                 Section {
@@ -21,17 +20,24 @@ struct SettingsPage: View {
                 .listRowBackground(p.surface)
                 Section {
                     ForEach(w.paired) { d in
-                        row {
+                        // As on its card: the name opens what else there is.
+                        Menu {
+                            if d.isOnline { Button { w.ring(d.id) } label: { Label(say("Ring"), systemImage: "bell") } }
+                            Button(role: .destructive) { goes = d } label: { Label(say("Remove"), systemImage: "xmark") }
+                        } label: {
                             HStack(spacing: 14) {
                                 Image(systemName: kindIcon(d.kind)).frame(width: large ? 56 : 28)
                                 VStack(alignment: .leading) {
-                                    Text(d.name).font(.strong)
+                                    Text(d.name).font(.strong).multilineTextAlignment(.leading)
                                     Text(d.isOnline ? say("Connected") : say("Out of reach")).font(.little).foregroundStyle(p.muted)
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            Button(say("Remove"), role: .destructive) { goes = d }.foregroundStyle(p.danger).buttonStyle(.borderless).padding(.leading, large ? 70 : 0)
+                            .foregroundStyle(p.ink).contentShape(Rectangle())
                         }
+                        .accessibilityLabel("\(d.name), \(d.isOnline ? say("Connected") : say("Out of reach"))")
+                        .accessibilityHint(say("More for {}", d.name))
                     }
                     NavigationLink(say("Pair another device")) { Paper { PairPage(another: true) } }.font(.strong)
                 } header: { Head(say("Devices")) }

@@ -17,6 +17,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
 # One of them: how it is called, what is there, the page, whether it is dark, and what is typed.
+# TAP: what is tapped first.
 # CARRY: a finger rests at the first two numbers, and goes to the last two without letting go.
 take() {
     case "$1" in *"$only"*) ;; *) return 0 ;; esac
@@ -24,6 +25,10 @@ take() {
     adb shell am start -W -S -n app.wunoo/.GalleryActivity --es what "$2" --ei tab "$3" ${5:+--es wish "$5"} >/dev/null
     # Until the keyboard is there, too.
     [ -z "${5:-}" ] || sleep 3
+    if [ -n "${TAP:-}" ]; then
+        sleep 2
+        adb shell input tap $TAP
+    fi
     if [ -n "${CARRY:-}" ]; then
         set -- "$1" $CARRY
         sleep 2
@@ -99,6 +104,7 @@ take dex-touchpad several 1 no
 take dex-files several 2 no
 take dex-find find 2 no
 take dex-settings several 3 no
+( TAP="1150 117"; take dex-known several 3 yes )
 # Whoever holds it on its side has to find the button that ends the call, too.
 dpi=320
 adb shell wm size 1280x720; adb shell wm density 320; adb shell settings put system font_scale 1.3

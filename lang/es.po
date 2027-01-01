@@ -3352,17 +3352,14 @@ msgstr "En la pantalla de inicio"
 msgid "What plays on your devices, and the button that moves it."
 msgstr "Lo que suena en tus dispositivos, y el botón que lo pasa."
 
-msgid "Connected by Bluetooth"
-msgstr "Conectado por Bluetooth"
-
-msgid "From all?"
-msgstr "¿De todos?"
-
 msgid "This {}'s name"
 msgstr "Nombre de este {}"
 
 msgid "Name"
 msgstr "Nombre"
+
+msgid "Connected by Bluetooth"
+msgstr "Conectado por Bluetooth"
 
 #: apps/android/app/src/main/java/app/wunoo/ui/Touchpad.kt
 msgid "No computer yet"
