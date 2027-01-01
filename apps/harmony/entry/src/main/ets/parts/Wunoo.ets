@@ -96,6 +96,8 @@ export class Wunoo {
   @Trace pastes: boolean = true;
   /** Cards take the colour of the cover. */
   @Trace covers: boolean = false;
+  /** Edges around everything, and no pale words. The system has a setting for that, but tells it only to its own apps. */
+  @Trace strong: boolean = false;
   /** The letters of the system are so large that little fits beside each other. */
   @Trace large: boolean = false;
   @Trace calls: Call[] = [];
@@ -164,6 +166,7 @@ export class Wunoo {
       this.name = this.kept.getSync('name', this.name) as string;
       this.pastes = this.kept.getSync('pastes', true) as boolean;
       this.covers = this.kept.getSync('covers', false) as boolean;
+      this.strong = this.kept.getSync('strong', false) as boolean;
       this.chats.on = this.kept.getSync('news', false) as boolean;
       if (!fs.accessSync(gets)) {
         fs.mkdirSync(gets);
@@ -301,6 +304,11 @@ export class Wunoo {
   setCovers(on: boolean): void {
     this.covers = on;
     this.keep('covers', on);
+  }
+
+  setStrong(on: boolean): void {
+    this.strong = on;
+    this.keep('strong', on);
   }
 
   /** The colour of a card with this cover, and that at its foot. Nothing if it has none, or if nobody wants that. */

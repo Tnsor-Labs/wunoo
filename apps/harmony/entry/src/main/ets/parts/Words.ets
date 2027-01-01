@@ -120,6 +120,7 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Show a code for another phone": "Mostrar un código para otro teléfono",
   "This device": "Este dispositivo",
   "What is copied elsewhere can be pasted here": "Lo que se copia en otro sitio se puede pegar aquí",
+  "Strong contrast": "Contraste alto",
   "{} is looking for this device": "{} está buscando este dispositivo",
   "Found it": "Lo encontré"
  },
@@ -243,6 +244,7 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Show a code for another phone": "Afficher un code pour un autre téléphone",
   "This device": "Cet appareil",
   "What is copied elsewhere can be pasted here": "Ce qui est copié ailleurs peut être collé ici",
+  "Strong contrast": "Contraste élevé",
   "{} is looking for this device": "{} cherche cet appareil",
   "Found it": "Trouvé"
  },
@@ -366,6 +368,7 @@ export const WORDS: Record<string, Record<string, string>> = {
   "Show a code for another phone": "Mostrar um código para outro telemóvel",
   "This device": "Este dispositivo",
   "What is copied elsewhere can be pasted here": "O que se copia noutro lado pode ser colado aqui",
+  "Strong contrast": "Contraste forte",
   "{} is looking for this device": "{} está à procura deste dispositivo",
   "Found it": "Encontrei-o"
  }

@@ -3502,6 +3502,9 @@ msgstr "Este dispositivo"
 msgid "What is copied elsewhere can be pasted here"
 msgstr "O que se copia noutro lado pode ser colado aqui"
 
+msgid "Strong contrast"
+msgstr "Contraste forte"
+
 msgid "{} is looking for this device"
 msgstr "{} está à procura deste dispositivo"
 

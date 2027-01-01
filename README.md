@@ -58,7 +58,7 @@ These devices and people are made up, and the colours are those of the cover of 
 | **Clipboard** | Copy on one device and paste on another, text as well as pictures: a part of the screen on the computer, then paste it into a chat on the phone. Between computers files and whole folders, too: copy them in the file manager of one, and paste them in that of the other. On a phone you find them wherever an app lets you choose a file, such as to send it in a chat, and one tap in Wunoo gets them. A phone does not let apps look at its clipboard in the background, so there it takes one tap in the control centre. |
 | **Touchpad, keyboard, find my phone** | |
 | **In your language** | English, Spanish, French and Portuguese so far, on computers, phones and in the browser, as each is set or as you choose. "Just type" understands the words of each, and English with them. [One file](CONTRIBUTING.md#another-language) makes another language. |
-| **For your eyes and hands** | Windows are as large as you have set text in Windows or GNOME, and Ctrl with + or − makes everything larger still. All of it can be used with keys alone and says its names to those who hear the screen. Whoever asks their computer or phone for more contrast, or for less movement, gets it here, too. |
+| **For your eyes and hands** | Windows are as large as you have set text in Windows or GNOME, and Ctrl with + or − makes everything larger still. All of it can be used with keys alone and says its names to those who hear the screen. Whoever asks their computer or phone for more contrast, or for less movement, gets it here, too. HarmonyOS does not tell apps about contrast, so there it is a switch in Wunoo. |
 
 ## Status
 

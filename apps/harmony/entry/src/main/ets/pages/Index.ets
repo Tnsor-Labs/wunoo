@@ -1,6 +1,6 @@
 import { KeyboardAvoidMode } from '@kit.ArkUI';
 import { deviceInfo, pasteboard } from '@kit.BasicServicesKit';
-import { FONT, Pill, Round } from '../parts/Look';
+import { FONT, Pill, quiet, rim, Round } from '../parts/Look';
 import { Call, Chat, Chats } from '../parts/News';
 import { say } from '../parts/Say';
 import { SightView } from '../parts/SightView';
@@ -29,7 +29,7 @@ function plain() {
 function small() {
   .fontFamily(FONT)
   .fontSize(14)
-  .fontColor($r('app.color.muted'))
+  .fontColor(quiet())
 }
 
 function kindIcon(kind: string): Resource {
@@ -189,7 +189,7 @@ struct DeviceCard {
     }
     .width('100%')
     .padding({ left: 18, right: 12, top: 12, bottom: 12 })
-    .borderRadius(28)
+    .border(rim(28))
     .linearGradient({ angle: 180, colors: [[this.fill(0), 0], [this.fill(1), 1]] })
   }
 
@@ -258,7 +258,7 @@ struct CallCard {
     .alignItems(HorizontalAlign.Start)
     .width('100%')
     .padding(18)
-    .borderRadius(28)
+    .border(rim(28))
     .backgroundColor($r('app.color.there'))
   }
 }
@@ -315,7 +315,7 @@ struct NowPage {
     .alignItems(HorizontalAlign.Start)
     .width('100%')
     .padding(18)
-    .borderRadius(28)
+    .border(rim(28))
     .backgroundColor($r('app.color.here'))
   }
 
@@ -451,7 +451,7 @@ struct ChatView {
       if (this.chat.reply !== '') {
         Row({ space: 8 }) {
           TextArea({ text: $$this.text, placeholder: say("Message") }).fontFamily(FONT).fontSize(16).layoutWeight(1).constraintSize({ minHeight: 48, maxHeight: 140 })
-            .borderRadius(24).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
+            .border(rim(24)).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
           Round({ icon: $r('app.media.arrow_up'), label: say("Send"), ink: $r('app.color.on_here'), fill: $r('app.color.here'), does: () => {
             if (this.text.trim() !== '') {
               this.say(this.text);
@@ -483,7 +483,7 @@ struct MessagesPage {
   note(title: string, text: string, does: string, on: boolean) {
     Column({ space: 10 }) {
       Text(title).big().maxLines(4).textAlign(TextAlign.Center)
-      Text(text).plain().fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
+      Text(text).plain().fontColor(quiet()).textAlign(TextAlign.Center)
       Pill({ text: does, fill: on ? $r('app.color.here') : $r('app.color.raised'), ink: on ? $r('app.color.on_here') : $r('app.color.ink'), does: () => this.w.setNews(on) })
     }
     .justifyContent(FlexAlign.Center)
@@ -502,7 +502,7 @@ struct MessagesPage {
             Column({ space: 2 }) {
               Text(c.news.title).plain().fontWeight(FontWeight.Medium).maxLines(this.w.large ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(c.lost !== '' ? say("Not sent") + ': ' + c.lost : c.last).small()
-                .fontColor(c.lost !== '' ? $r('app.color.danger') : c.fresh ? $r('app.color.ink') : $r('app.color.muted'))
+                .fontColor(c.lost !== '' ? $r('app.color.danger') : c.fresh ? $r('app.color.ink') : quiet())
                 .fontWeight(c.fresh ? FontWeight.Medium : FontWeight.Normal).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .alignItems(HorizontalAlign.Start)
@@ -514,7 +514,7 @@ struct MessagesPage {
           }
           .width('100%')
           .padding(12)
-          .borderRadius(20)
+          .border(rim(20, c.id === this.chats.open ? $r('app.color.ink') : Color.Transparent))
           .backgroundColor(c.id === this.chats.open ? $r('app.color.surface') : Color.Transparent)
           .onClick(() => this.chats.look(c.id))
         }
@@ -621,7 +621,7 @@ struct TransferRow {
         if (this.t.state === 'active') {
           Progress({ value: this.t.done ?? 0, total: Math.max(1, this.t.total ?? 1), type: ProgressType.Linear }).color($r('app.color.here_words'))
         }
-        Text(this.hint()).small().fontColor(this.t.state === 'failed' ? $r('app.color.danger') : $r('app.color.muted'))
+        Text(this.hint()).small().fontColor(this.t.state === 'failed' ? $r('app.color.danger') : quiet())
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
@@ -649,7 +649,7 @@ struct FolderView {
 
   @Builder
   note(text: string) {
-    Text(text).plain().fontColor($r('app.color.muted')).textAlign(TextAlign.Center).padding(32).width('100%')
+    Text(text).plain().fontColor(quiet()).textAlign(TextAlign.Center).padding(32).width('100%')
   }
 
   build() {
@@ -781,7 +781,7 @@ struct FilesPage {
       if (this.w.online.length > 0) {
         Scroll() {
           Row({ space: 8 }) {
-            Text(say("Look through")).plain().fontColor($r('app.color.muted'))
+            Text(say("Look through")).plain().fontColor(quiet())
             ForEach(this.w.online, (d: Peer) => {
               Pill({ text: d.name, does: () => this.w.browse(d.id, '', '') })
             }, (d: Peer) => d.id + d.name)
@@ -796,7 +796,7 @@ struct FilesPage {
       if (this.w.transfers.length === 0) {
         Column({ space: 8 }) {
           Text(say("Nothing sent yet")).big().textAlign(TextAlign.Center)
-          Text(say("Press the arrow on a device to send files to it. What it sends you is here.")).plain().fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
+          Text(say("Press the arrow on a device to send files to it. What it sends you is here.")).plain().fontColor(quiet()).textAlign(TextAlign.Center)
         }
         .padding(32)
         .justifyContent(FlexAlign.Center)
@@ -882,7 +882,7 @@ struct DevicesPage {
             .width('100%')
           }, (d: Peer) => d.id + d.name)
         }
-        Text(say("Pairing with another computer? Enter its address or paste its link.")).plain().fontColor($r('app.color.muted'))
+        Text(say("Pairing with another computer? Enter its address or paste its link.")).plain().fontColor(quiet())
         TextInput({ text: $$this.typed, placeholder: '192.168.1.20, wunoo://…' })
           .fontFamily(FONT).height(this.w.large ? 64 : 52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
           .onSubmit(() => this.w.pairWith(this.typed))
@@ -897,7 +897,7 @@ struct DevicesPage {
           }
           .width('100%')
           .padding(20)
-          .borderRadius(28)
+          .border(rim(28))
           .backgroundColor($r('app.color.surface'))
         }
         if (this.w.paired.length > 0) {
@@ -934,12 +934,20 @@ struct DevicesPage {
           .onChange((t: string) => this.w.rename(t))
         Row() {
           Text(say("What is copied elsewhere can be pasted here")).plain().layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.w.pastes }).selectedColor($r('app.color.here')).onChange((on: boolean) => this.w.setPastes(on))
+          Toggle({ type: ToggleType.Switch, isOn: this.w.pastes }).selectedColor($r('app.color.here')).accessibilityText(say("What is copied elsewhere can be pasted here"))
+            .onChange((on: boolean) => this.w.setPastes(on))
         }
         .width('100%')
         Row() {
           Text(say("Colors from the cover")).plain().layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.w.covers }).selectedColor($r('app.color.here')).onChange((on: boolean) => this.w.setCovers(on))
+          Toggle({ type: ToggleType.Switch, isOn: this.w.covers }).selectedColor($r('app.color.here')).accessibilityText(say("Colors from the cover"))
+            .onChange((on: boolean) => this.w.setCovers(on))
+        }
+        .width('100%')
+        Row() {
+          Text(say("Strong contrast")).plain().layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.w.strong }).selectedColor($r('app.color.here')).accessibilityText(say("Strong contrast"))
+            .onChange((on: boolean) => this.w.setStrong(on))
         }
         .width('100%')
       }
@@ -969,8 +977,8 @@ struct Index {
   @Builder
   tab(icon: Resource, text: string, at: number) {
     Column({ space: 4 }) {
-      Image(icon).width(24).height(24).fillColor(this.page === at ? $r('app.color.here_words') : $r('app.color.muted'))
-      Text(at === 1 && this.w.chats.fresh > 0 ? `${text} (${this.w.chats.fresh})` : text).fontFamily(FONT).fontSize(13).fontWeight(FontWeight.Medium).fontColor(this.page === at ? $r('app.color.here_words') : $r('app.color.muted'))
+      Image(icon).width(24).height(24).fillColor(this.page === at ? $r('app.color.here_words') : quiet())
+      Text(at === 1 && this.w.chats.fresh > 0 ? `${text} (${this.w.chats.fresh})` : text).fontFamily(FONT).fontSize(13).fontWeight(FontWeight.Medium).fontColor(this.page === at ? $r('app.color.here_words') : quiet())
         // Held for a moment, the system shows it large.
         .maxLines(1).minFontSize(10).maxFontSize(13).maxFontScale(1.15)
     }
@@ -995,7 +1003,7 @@ struct Index {
     .constraintSize({ maxWidth: 440 })
     .padding(24)
     .margin(16)
-    .borderRadius(28)
+    .border(rim(28))
     .backgroundColor($r('app.color.surface'))
   }
 
