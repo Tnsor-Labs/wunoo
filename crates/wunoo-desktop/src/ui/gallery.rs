@@ -205,16 +205,19 @@ fn call_them(w: &MainWindow, rx: &mut UnboundedReceiver<Input>) -> Result<()> {
     bail!("nobody is called")
 }
 
-/// Whether all of that page fits in the window, so that one knows where its buttons are.
-fn typed(size: (f32, f32)) -> bool {
-    (1080. ..1440.).contains(&size.0) && size.1 >= 740.
+/// Where "Another computer" is, in a window in which all of that page fits. The page is in the middle of it, and a
+/// Mac has one button less.
+fn typed(w: &MainWindow) -> Option<(f32, f32)> {
+    let size = w.window().size().to_logical(w.window().scale_factor());
+    let less = if w.global::<Api>().get_can_be_display() { 0. } else { 26. };
+    ((1080. ..1440.).contains(&size.width) && size.height >= 600.).then_some((680., 452. - (740. - size.height) / 2. + less))
 }
 
 /// What "Another computer" has brought has to be there, and its last button gives the link.
-fn copy_link(w: &MainWindow, rx: &mut UnboundedReceiver<Input>) -> Result<()> {
+fn copy_link(w: &MainWindow, (x, y): (f32, f32), rx: &mut UnboundedReceiver<Input>) -> Result<()> {
     while rx.try_recv().is_ok() {}
-    for y in (470..640).step_by(20) {
-        press(w, (650., y as f32));
+    for lower in (20..190).step_by(20) {
+        press(w, (x - 30., y + lower as f32));
         if std::iter::from_fn(|| rx.try_recv().ok()).any(|i| matches!(i, Input::Ui(Action::CopyLink))) {
             return Ok(());
         }
@@ -470,7 +473,11 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     _ => PointerMoved { position: at(to.0, to.1) },
                 });
             }
-            5 if scene.0 == "typed" && typed(*size) => press(&w, (680., 452.)),
+            5 if scene.0 == "typed" => {
+                if let Some(at) = typed(&w) {
+                    press(&w, at);
+                }
+            }
             5 if scene.0 == "person" && size.0 >= 960. => press(&w, (400., 236.)),
             5 | 12 if scene.0 == "parted" => {
                 if let Some((dots, last)) = parted(&w) {
@@ -520,7 +527,7 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
                     ("brought", _) => let_fall(&w, match size.0 as u32 { ..680 => None, 680..1440 => Some("t"), _ => Some("p") }),
                     ("brought-files", _) => let_fall(&w, Some("t")),
                     ("person", _) if size.0 >= 960. => call_them(&w, &mut rx),
-                    ("typed", _) if typed(*size) => copy_link(&w, &mut rx),
+                    ("typed", _) => typed(&w).map_or(Ok(()), |at| copy_link(&w, at, &mut rx)),
                     ("parted", _) => parted(&w).map_or(Ok(()), |(_, last)| part(&w, last, &mut rx)),
                     _ => Ok(()),
                 };
