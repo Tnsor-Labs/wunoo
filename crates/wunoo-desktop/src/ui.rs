@@ -112,11 +112,7 @@ thread_local! {
 impl Handle {
     pub fn update(&self, v: View) {
         let _ = self.0.upgrade_in_event_loop(move |w| {
-            SCREEN.with_borrow_mut(|s| {
-                let old = std::mem::replace(&mut s.view, v);
-                s.at = Some(Instant::now());
-                s.apply(&w, &old);
-            })
+            SCREEN.with_borrow_mut(|s| s.take_in(&w, v));
         });
     }
 
@@ -780,6 +776,11 @@ impl Window {
 
     pub fn handle(&self) -> Handle {
         Handle(self.win.as_weak())
+    }
+
+    /// The first page, before the window is there. So it is never seen empty.
+    pub fn fill(&self, v: View) {
+        SCREEN.with_borrow_mut(|s| s.take_in(&self.win, v));
     }
 
     pub fn run(&self, hidden: bool) -> Result<()> {
@@ -1746,6 +1747,12 @@ impl Screen {
     }
 
     /// Updates what changed. Replacing unchanged lists would reset scrolling.
+    fn take_in(&mut self, w: &MainWindow, v: View) {
+        let old = std::mem::replace(&mut self.view, v);
+        self.at = Some(Instant::now());
+        self.apply(w, &old);
+    }
+
     fn apply(&mut self, w: &MainWindow, old: &View) {
         let api = w.global::<Api>();
         let v = self.view.clone();

@@ -581,7 +581,7 @@ pub fn run(headless: bool, hidden: bool) -> Result<()> {
     node.set_away(settings.from_anywhere);
 
     let window = if headless { None } else { Some(ui::Window::new(tx.clone())?) };
-    let app = App {
+    let mut app = App {
         tx: tx.clone(),
         peers: node.peers(),
         node: node.clone(),
@@ -670,6 +670,16 @@ pub fn run(headless: bool, hidden: bool) -> Result<()> {
         last_view: View::default(),
         ringing: false,
     };
+    if let Some(w) = &window {
+        // With nothing paired it opens on a code that is ready to be scanned.
+        if app.paired().next().is_none() {
+            app.pairing = Pairing { link: Some(app.node.create_pair_link()), ..Default::default() };
+        }
+        // Whatever is sent to the window comes after its first picture, and that would be an empty page.
+        let v = app.view();
+        w.fill(v.clone());
+        app.last_view = v;
+    }
     let main = rt.spawn(app.run(rx, headless));
     match window {
         Some(w) => {
@@ -714,12 +724,6 @@ fn now_ms() -> u64 {
 
 impl App {
     async fn run(mut self, mut rx: UnboundedReceiver<Input>, headless: bool) {
-        // The window is there already. What follows takes a moment on some computers, and with nothing paired it
-        // opens on a code that is ready to be scanned.
-        if self.paired().next().is_none() && !headless {
-            let _ = self.act(Action::StartPairing).await;
-        }
-        self.render(true);
         match Clipboard::start(self.tx.clone()) {
             Ok(c) => {
                 let _ = self.lender.set(c.lender());
