@@ -404,7 +404,12 @@ pub fn take(dir: &Path, only: &str) -> Result<()> {
     w.win.global::<Theme>().set_strong(std::env::var_os("WUNOO_STRONG").is_some());
     w.win.show()?;
     let mut all = vec![];
-    for &size in SIZES {
+    // Another one instead, such as WUNOO_SIZE=1440x900, where the third column begins.
+    let other = std::env::var("WUNOO_SIZE").ok().and_then(|s| {
+        let (w, h) = s.split_once('x')?;
+        Some([(w.parse().ok()?, h.parse().ok()?)])
+    });
+    for &size in other.as_ref().map_or(SIZES, |o| o.as_slice()) {
         for dark in [false, true] {
             for scene in SCENES {
                 let name = format!("{}-{}-{}", scene.0, size.0, if dark { "dark" } else { "light" });

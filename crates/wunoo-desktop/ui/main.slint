@@ -1092,10 +1092,13 @@ component ActTile inherits Rectangle {
     keys := FocusScope {
         key-pressed(e) => { if (e.text == Key.Return || e.text == Key.Space) { root.clicked(); return accept; } reject }
     }
-    Icon { x: 14px; y: 11px; source: root.icon; tint: root.ink; }
+    // On a large screen it is looked at from further away, and what is in it grows with it.
+    property <bool> big: Room.wide && root.height >= 150px;
+    property <length> edge: big ? 20px : 14px;
+    Icon { x: root.edge; y: root.big ? 18px : 11px; width: root.big ? 30px : 20px; height: self.width; source: root.icon; tint: root.ink; }
     // Two lines where there is room for them, and otherwise one that is a little smaller.
     property <bool> high: root.height >= 84px;
-    if root.high: Txt { x: 14px; y: parent.height - self.height - 9px; width: parent.width - 20px; height: self.preferred-height; text: root.text; color: root.ink; font-size: 14px; font-weight: 600; wrap: word-wrap; overflow: clip; }
+    if root.high: Txt { x: root.edge; y: parent.height - self.height - (root.big ? 16px : 9px); width: parent.width - root.edge - (root.big ? 14px : 6px); height: self.preferred-height; text: root.text; color: root.ink; font-size: root.big ? 19px : 14px; font-weight: 600; wrap: word-wrap; overflow: clip; }
     if !root.high: Fit { x: 14px; y: parent.height - self.height - 9px; width: parent.width - 20px; height: self.preferred-height; text: root.text; ink: root.ink; font-size: 14px; font-weight: 600; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     if keys.has-focus: Rectangle { border-radius: 18px; border-width: 2px; border-color: root.ink; }
@@ -1299,6 +1302,8 @@ component Slab inherits Card {
             }
         }
         if root.has == 0: empty := VerticalLayout {
+            // The title in one line, if it is not too long for the card. It is only measured.
+            Rectangle { height: 0px; vertical-stretch: 0; whole := Txt { visible: false; text: root.empty-title; font-size: 34px; font-weight: 700; } }
             property <float> t: 0;
             init => { t = 1; }
             animate t { duration: Theme.calm; easing: ease-out; }
@@ -1306,8 +1311,8 @@ component Slab inherits Card {
             vertical-stretch: 0;
             property <length> tile: max(60px, min(128px + max(0px, root.height - 700px) * 0.2, (root.height - 300px) / 2));
             spacing: 6px;
-            Txt { text: root.empty-title; color: root.ink; font-size: root.height > 620px ? 34px : 22px; font-weight: 700; wrap: word-wrap; vertical-stretch: 0; }
-            Txt { text: root.empty-hint; color: root.ink; wrap: word-wrap; overflow: clip; vertical-stretch: 0; }
+            Txt { text: root.empty-title; color: root.ink; font-size: root.height <= 620px ? 22px : Room.cuts(whole.preferred-width, 54px) ? 28px : 34px; font-weight: 700; wrap: word-wrap; vertical-stretch: 0; }
+            Txt { text: root.empty-hint; color: root.ink; font-size: Room.wide && root.height > 620px ? 17px : Theme.body; wrap: word-wrap; overflow: clip; vertical-stretch: 0; }
             // What there is to do instead, rather than nothing.
             if !root.remote || root.online: Rectangle { height: 10px; vertical-stretch: 0; }
             if root.remote && root.online: HorizontalLayout {
