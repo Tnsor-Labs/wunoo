@@ -2308,6 +2308,10 @@ msgstr "O Windows está bloqueado, ou pergunta algo que só pode ser respondido 
 msgid "Windows took only {} of {}"
 msgstr "O Windows só aceitou {} de {}"
 
+#: crates/wunoo-desktop/src/windows/news.rs
+msgid "Your phone wants to show what comes in here, but Windows does not let Wunoo read it. You can allow it in the settings of Windows, in Privacy & security under Notifications."
+msgstr "O seu telemóvel quer mostrar o que chega aqui, mas o Windows não deixa o Wunoo lê-lo. Pode permiti-lo nas definições do Windows, em Privacidade e segurança, Notificações."
+
 #: crates/wunoo-desktop/src/windows/screen/grab.rs
 msgid "Windows does not hand out its pictures"
 msgstr "O Windows não entrega as suas imagens"

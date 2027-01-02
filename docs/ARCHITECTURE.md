@@ -730,6 +730,12 @@ nothing was touched for two minutes. As soon as somebody is back, the phone take
 again. What is clicked away on one side is gone on the other. How loud it is, how far a download
 has got and what a program marks as passing is left out. Nothing of it is kept.
 
+Windows tells an ordinary program what comes in as well, if its user has not forbidden it in the privacy
+settings (`windows/news.rs`). It does not say when there is something new, so Wunoo looks every four
+seconds, only while a phone wants to know and nobody is there. There each one has the time at which it
+came, so those that came right after somebody left are told, too. What Microsoft's own program
+brought over from a phone is left out: the phone knows it.
+
 Phones have told their notifications to computers all along; other phones hear of them the same
 way if they ask. If both have the same app and it says the same on both, the second one stays
 silent. An answer only counts as sent once the phone that has to send it says so. Until then the

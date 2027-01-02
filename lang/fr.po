@@ -2308,6 +2308,10 @@ msgstr "Windows est verrouillé, ou demande quelque chose à quoi on ne peut ré
 msgid "Windows took only {} of {}"
 msgstr "Windows n’a pris que {} sur {}"
 
+#: crates/wunoo-desktop/src/windows/news.rs
+msgid "Your phone wants to show what comes in here, but Windows does not let Wunoo read it. You can allow it in the settings of Windows, in Privacy & security under Notifications."
+msgstr "Votre téléphone veut afficher ce qui arrive ici, mais Windows ne laisse pas Wunoo le lire. Vous pouvez l’autoriser dans les paramètres de Windows, dans Confidentialité et sécurité, Notifications."
+
 #: crates/wunoo-desktop/src/windows/screen/grab.rs
 msgid "Windows does not hand out its pictures"
 msgstr "Windows ne donne pas ses images"
