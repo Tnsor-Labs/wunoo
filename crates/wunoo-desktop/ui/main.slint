@@ -3504,10 +3504,11 @@ component SettingsPage inherits Rectangle {
                     label: @tr("Reach this computer from anywhere");
                     hint: Api.door == "open" ? @tr("Open. Your devices know the way once they have been connected here. Switch it on there, too.")
                         : Api.door == "looking" ? @tr("Asking your router for a way in…")
+                        : Api.door == "meets" ? @tr("Your router lets nothing in, so your devices and this computer call each other at the same moment. That works with most internet providers, not with all. Switch it on there, too.")
                         : Api.door == "no-router" ? @tr("No way in: your router does not let programs ask for one. In its settings that is called UPnP.")
                         : Api.door == "shared" ? @tr("No way in: your internet provider gives one address to many homes, and nothing from outside gets through.")
                         : Api.door == "refused" ? @tr("No way in: your router has refused. In its settings look for UPnP.")
-                        : @tr("Your paired devices get here when they are not at home, too. Without an account, and without anyone in between.");
+                        : @tr("Your paired devices get here when they are not at home, too, without an account. The address is left in a public directory, where only they can read it.");
                     on: Api.from-anywhere;
                     toggled => { Api.toggle-from-anywhere(); }
                 }

@@ -2,7 +2,8 @@
 # Tries whether a phone finds the computer at home from a mobile network. All of it is on this one machine, in
 # networks that lead nowhere else: a home with a router, as real ones have it, and a provider of mobile networks
 # that lets nobody in. It takes an administrator, so it is for a machine that nobody uses, such as one at GitHub.
-# $1: the program "away" of the examples. $2: how the router is asked, "pcp" or "upnp".
+# $1: the program "away" of the examples. $2: how the router is asked, "pcp" or "upnp", or "meet" if it lets nobody ask,
+# and the two have to meet halfway.
 set -euo pipefail
 exe=$(realpath "$1") how=${2:-upnp}
 top=$(mktemp -d)
@@ -17,15 +18,16 @@ for n in home router mobile phone net; do ip netns add $n; at $n ip link set lo 
 
 # wire A B: a wire between two of them, called after the other end.
 wire() { ip link add "$2" netns "$1" type veth peer name "$1" netns "$2"; at "$1" ip link set "$2" up; at "$2" ip link set "$1" up; }
-bridge() { at "$1" ip link add lan type bridge; at "$1" ip link set lan up; }
+# With an address of its own, as it would take another one whenever a wire is pulled out.
+bridge() { at "$1" ip link add lan address "$2" type bridge; at "$1" ip link set lan up; }
 plug() { at "$1" ip link set "$2" master lan; }
 
 # The internet is a switch.
-bridge net
+bridge net 02:00:00:00:00:01
 wire net router; plug net router; at router ip addr add 11.0.0.1/24 dev net
 wire net mobile; plug net mobile; at mobile ip addr add 11.0.0.2/24 dev net
 # At home the router has a switch.
-bridge router; at router ip addr add 192.168.7.1/24 dev lan
+bridge router 02:00:00:00:00:02; at router ip addr add 192.168.7.1/24 dev lan
 wire router home; plug router home; at home ip addr add 192.168.7.2/24 dev router; at home ip route add default via 192.168.7.1
 at_home() { wire router phone; plug router phone; at phone ip addr add 192.168.7.3/24 dev router; at phone ip route add default via 192.168.7.1; }
 elsewhere() { wire mobile phone; at mobile ip addr add 10.9.0.1/24 dev phone; at phone ip addr add 10.9.0.2/24 dev mobile; at phone ip route add default via 10.9.0.1; }
@@ -34,6 +36,8 @@ for n in router mobile; do
     at $n sysctl -qw net.ipv4.ip_forward=1
     at $n iptables-legacy -t nat -A POSTROUTING -o net -j MASQUERADE
     at $n iptables-legacy -P FORWARD DROP
+    # They have nothing to say to strangers either. If they took such a packet, it would hold the port that is needed for the way out.
+    at $n iptables-legacy -A INPUT -i net -m conntrack --ctstate NEW -j DROP
     at $n iptables-legacy -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
     at $n iptables-legacy -A FORWARD -i net -j DROP
     at $n iptables-legacy -A FORWARD -j ACCEPT
@@ -53,7 +57,7 @@ allow 1024-65535 192.168.7.0/24 1024-65535
 deny 0-65535 0.0.0.0/0 0-65535
 END
 at router ip route add 239.0.0.0/8 dev lan
-at router miniupnpd -d -f "$top/router.conf" -P "$top/router.pid" > "$top/router.log" 2>&1 &
+[ "$how" = meet ] || at router miniupnpd -d -f "$top/router.conf" -P "$top/router.pid" > "$top/router.log" 2>&1 &
 sleep 1
 
 says() { tail -n 60 "$top"/*.log | tail -n 200; }
@@ -66,6 +70,10 @@ until_() {
     grep "$what" "$file" | tail -1
 }
 export RUST_LOG=wunoo_core=debug
+# The board, in the internet. Each address has one voice.
+ips=; for n in $(seq 21 29); do at net ip addr add 11.0.0.$n/24 dev lan; ips+=,11.0.0.$n; done
+at net "$exe" board "${ips#,}" > "$top/board" 2> "$top/board.log" &
+sleep 1; export WUNOO_BOARD; WUNOO_BOARD=$(head -1 "$top/board"); echo "board: $WUNOO_BOARD"
 mkfifo "$top/to-home" "$top/to-phone"
 at_home
 at home "$exe" home "$top/h" < "$top/to-home" > "$top/home" 2> "$top/home.log" &
@@ -88,7 +96,7 @@ until_ "$top/phone" "^ok: sent"
 cmp "$top/p/0 away.bin" "$top/h/gets/0 away.bin" && echo "ok: it is there, and whole"
 
 echo "-- somebody tries the door"
-door=$(sed -n 's/^door: .*:\([0-9]*\)$/\1/p' "$top/home" | tail -1)
+[ "$how" = meet ] && door=47474 || door=$(sed -n 's/^door: .*:\([0-9]*\)$/\1/p' "$top/home" | tail -1)
 at mobile python3 - 11.0.0.1 "$door" << 'END'
 # The first packet of a stranger, as QUIC has it, made with the keys that everybody knows. And some nonsense.
 import os, socket, sys

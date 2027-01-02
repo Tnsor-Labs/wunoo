@@ -53,7 +53,7 @@ struct SettingsPage: View {
                     Toggle(isOn: $w.fromAnywhere) {
                         VStack(alignment: .leading) {
                             Text(say("Reach them from anywhere"))
-                            Text(say("Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery.")).font(.little).foregroundStyle(p.muted)
+                            Text(say("Goes on through the internet when you are not at home, if a computer there has the same switch on. The two find each other in a public directory, and only they can read what it says there. Uses mobile data, and a little more of the battery.")).font(.little).foregroundStyle(p.muted)
                         }
                     }
                     Toggle(isOn: $w.coverColours) {

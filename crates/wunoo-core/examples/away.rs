@@ -3,6 +3,7 @@
 //!     away home DIR           prints a link to pair with, and stays until nothing is left to read
 //!     away phone DIR LINK     pairs, and sends something each time that it is told where it is:
 //!                             "here", "away"
+//!     away board IP,IP,…      a board for the two, with nodes at each of these addresses; prints where to begin
 use std::{
     io::BufRead,
     path::Path,
@@ -19,10 +20,23 @@ impl EventSink for Sink {
     }
 }
 
+#[path = "../src/bencode.rs"]
+mod bencode;
+#[path = "../tests/board/mod.rs"]
+mod board;
+
 fn main() {
     let filter = tracing_subscriber::EnvFilter::from_default_env();
     tracing_subscriber::fmt().with_env_filter(filter).with_writer(std::io::stderr).init();
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a[0] == "board" {
+        let ips: Vec<_> = a[1].split(',').map(|ip| ip.parse().unwrap()).collect();
+        let all: Vec<String> = board::begin(&ips, 50).iter().map(ToString::to_string).collect();
+        println!("{}", all[..4].join(","));
+        loop {
+            std::thread::park();
+        }
+    }
     let (home, dir) = (a[0] == "home", &a[1]);
     let (tx, events) = mpsc::channel();
     let cfg = NodeConfig {
@@ -49,7 +63,7 @@ fn main() {
             }
             Event::Door { door } => {
                 println!("door: {door:?}");
-                false
+                *door == Door::Meets
             }
             _ => false,
         });

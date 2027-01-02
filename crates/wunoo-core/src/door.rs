@@ -42,6 +42,13 @@ impl Secret {
         Some(Self(data_encoding::HEXLOWER.decode(s.as_bytes()).ok()?.try_into().ok()?))
     }
 
+    /// The place on the board where one of the two leaves word for the other one, see `board.rs`. Each day it is another
+    /// one, so that nobody who keeps notices can tell for long that they belong together.
+    pub fn place(&self, by_host: bool, day: u64) -> [u8; 32] {
+        let what = [&[u8::from(by_host)][..], &day.to_be_bytes()].concat();
+        *blake3::keyed_hash(&blake3::derive_key("wunoo 2027 where we leave word", &self.0), &what).as_bytes()
+    }
+
     pub fn written(&self) -> String {
         data_encoding::HEXLOWER.encode(&self.0)
     }
@@ -126,6 +133,8 @@ pub enum Door {
     Looking,
     /// Where the others come in.
     Open { at: String },
+    /// There is none, but it can be met halfway: both call each other at the same moment.
+    Meets,
     Shut { why: Shut },
 }
 

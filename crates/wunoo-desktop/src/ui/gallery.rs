@@ -99,9 +99,13 @@ const SCENES: &[(&str, Page, bool, Fill)] = &[
     // Somebody takes the tablet from there to the right of the screen.
     ("placed", Page::Devices, false, |v| v.devices[2].side = Some(Side::Left)),
     ("settings", Page::Settings, false, |_| ()),
-    // Somebody has gone out with the phone. And at home the provider lets nobody in.
+    // Somebody has gone out with the phone. And at home the provider lets nobody in, which is no end yet, or is one.
     ("away", Page::Now, false, |v| v.devices[0].outside = true),
     ("away-list", Page::Devices, false, |v| v.devices[0].outside = true),
+    ("meets", Page::Settings, false, |v| {
+        v.settings.from_anywhere = true;
+        v.settings.door = wunoo_core::Door::Meets;
+    }),
     ("shut", Page::Settings, false, |v| {
         v.settings.from_anywhere = true;
         v.settings.door = wunoo_core::Door::Shut { why: wunoo_core::Shut::Shared };

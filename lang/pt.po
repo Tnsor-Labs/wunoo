@@ -929,6 +929,9 @@ msgstr "Aberto. Os seus dispositivos conhecem o caminho assim que tenham estado 
 msgid "Asking your router for a way in…"
 msgstr "A pedir uma entrada ao seu router…"
 
+msgid "Your router lets nothing in, so your devices and this computer call each other at the same moment. That works with most internet providers, not with all. Switch it on there, too."
+msgstr "O seu router não deixa entrar nada, por isso os seus dispositivos e este computador ligam um ao outro no mesmo momento. Funciona com a maioria dos fornecedores de internet, não com todos. Ative-o lá também."
+
 msgid "No way in: your router does not let programs ask for one. In its settings that is called UPnP."
 msgstr "Sem entrada: o seu router não deixa que os programas peçam uma. Nas definições dele, isso chama-se UPnP."
 
@@ -938,8 +941,8 @@ msgstr "Sem entrada: o seu fornecedor de internet dá um só endereço a muitas 
 msgid "No way in: your router has refused. In its settings look for UPnP."
 msgstr "Sem entrada: o seu router recusou. Procure UPnP nas definições dele."
 
-msgid "Your paired devices get here when they are not at home, too. Without an account, and without anyone in between."
-msgstr "Os seus dispositivos emparelhados chegam aqui mesmo quando não estão em casa. Sem conta e sem ninguém pelo meio."
+msgid "Your paired devices get here when they are not at home, too, without an account. The address is left in a public directory, where only they can read it."
+msgstr "Os seus dispositivos emparelhados chegam aqui também quando não estão em casa, sem conta. O endereço fica num diretório público, onde só eles o podem ler."
 
 msgid "Unlock with a phone"
 msgstr "Desbloquear com um telemóvel"
@@ -3335,8 +3338,8 @@ msgstr "Continua por Bluetooth onde este {} não partilha nenhuma rede com outro
 msgid "Reach them from anywhere"
 msgstr "Chegar a eles a partir de qualquer lugar"
 
-msgid "Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery."
-msgstr "Continua pela internet quando não está em casa, se um computador lá tiver a mesma opção ativada. Usa dados móveis e um pouco mais de bateria."
+msgid "Goes on through the internet when you are not at home, if a computer there has the same switch on. The two find each other in a public directory, and only they can read what it says there. Uses mobile data, and a little more of the battery."
+msgstr "Continua pela internet quando não está em casa, se um computador lá tiver a mesma opção ativada. Os dois encontram-se num diretório público, e só eles podem ler o que lá está escrito. Usa dados móveis e um pouco mais de bateria."
 
 msgid "Stay connected"
 msgstr "Manter a ligação"

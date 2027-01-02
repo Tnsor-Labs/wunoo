@@ -52,8 +52,8 @@ jobs:
           sudo ln -sf /dev/null /etc/systemd/system/miniupnpd.service
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends miniupnpd miniupnpd-iptables iptables
           cargo build --locked -p wunoo-core --example away
-          for how in upnp pcp; do sudo scripts/away-try.sh target/debug/examples/away $how; done
-        timeout-minutes: 8
+          for how in upnp pcp meet; do sudo scripts/away-try.sh target/debug/examples/away $how; done
+        timeout-minutes: 10
 
   deb:
     name: Linux, package

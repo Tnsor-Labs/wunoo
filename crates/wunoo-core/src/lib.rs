@@ -6,6 +6,8 @@
 //!
 //! Start at [`node::Node`].
 
+mod bencode;
+mod board;
 mod change;
 pub mod colours;
 mod copied;

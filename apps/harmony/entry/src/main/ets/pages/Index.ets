@@ -961,7 +961,7 @@ struct DevicesPage {
         Row() {
           Column() {
             Text(say("Reach them from anywhere")).plain()
-            Text(say("Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery.")).small()
+            Text(say("Goes on through the internet when you are not at home, if a computer there has the same switch on. The two find each other in a public directory, and only they can read what it says there. Uses mobile data, and a little more of the battery.")).small()
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)

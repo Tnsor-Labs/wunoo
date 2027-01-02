@@ -12,10 +12,14 @@ The code in `crates/wunoo-core/src/proto.rs` is the reference.
   and, if it knows it, its `address`. `here` tells the other one the `addrs` at which the sender is to be found, for
   as long as there is nothing but such a connection.
 - **From outside:** `outside` tells a paired device the `addrs` at which the sender is to be found from the internet, and a
-  `secret` of 32 bytes that only these two have, as hexadecimal digits. Empty `addrs` take it back. Whoever calls from there chooses the 20
+  `secret` of 32 bytes that only these two have, as hexadecimal digits. Without `addrs` there is no way in that is known, and an empty `secret` takes it back. Whoever calls from there chooses the 20
   bytes of the first connection id of QUIC so that they prove it: eight random bytes, and the first twelve of
   their BLAKE3 hash with the secret as its key. Whatever comes from outside without that gets no
   answer at all, not even one that QUIC gives by itself.
+- **Slips:** each of the two can leave word for the other one as a mutable item of BEP 44 in the DHT of BitTorrent. The seed of its Ed25519 key is the BLAKE3
+  hash of a byte, 1 for the one at home and 0 for the one that is out, and the day since 1970 as eight bytes, the highest first. The key of that hash is derived from the secret, with
+  the context `wunoo 2027 where we leave word`. `seq` is the time in seconds. The text is a MessagePack map, encrypted as `board.rs` has it: `addrs`, `at` (the time) and `meets`. With
+  `meets` the one at home looks for the slip of the other one, and sends something to each address there for 25 seconds, while the other one calls.
 - **How the link is:** `beat` says nothing, and goes in datagrams. Whoever wants to know how often a
   link falls silent sends one every few milliseconds, and looks when the confirmations come.
 - **Security:** TLS 1.3 with a certificate on both sides, post-quantum key exchange preferred.

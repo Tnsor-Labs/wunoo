@@ -69,8 +69,9 @@ decide who belongs to the group.
 
 ## Away from home
 
-Off until somebody switches it on, on the computer and on the phone. There is no account and no server for it: the computer asks
-the router at home for a way in, and tells its paired devices where that is, while they are still at home (`door`).
+Off until somebody switches it on, on the computer and on the phone. There is no account for it and no server of ours: the computer asks
+the router at home for a way in, and tells its paired devices where that is, while they are still at home (`door`). Where nobody lets
+anybody in, the two meet halfway (`node/meet`).
 
 - **Asking the router.** In the three ways that there are, at once: PCP, NAT-PMP and UPnP. The way is asked for again every 20 minutes and after each
   change of the network, ends by itself after two hours if the computer is gone, and is closed when Wunoo ends. If the computer has an
@@ -85,10 +86,22 @@ the router at home for a way in, and tells its paired devices where that is, whi
 - **At home it is as ever.** Addresses at home get a head start of one and a half seconds, and a link at home takes the place of one through the
   internet, which takes that of Bluetooth.
 - **On mobile data** a device says something only every 25 seconds, and new photos wait for a Wi-Fi.
-- **What it cannot do.** Many providers, above all of mobile networks, give one address to many homes. The computer sees that and says so: then only IPv6
-  helps. If the address at home changes while one is away, one finds out at home. Two phones do not find each other this way.
+- **Meeting halfway.** Many providers, above all of mobile networks, give one address to many homes, and some routers have no way in. But whatever goes
+  out lets in what comes back from there. So both call each other at the same moment, from the port that they use anyway. The one at home sends small packets
+  that mean nothing, and the other one calls as ever, with its knock.
+- **How each knows when, and where the other one is.** From a slip on a board that anybody can use: the public directory (DHT) of BitTorrent, which a great many
+  programs in the world run together and nobody owns (`board`). It keeps up to a thousand bytes under a key for about two hours, signed by whoever has that key (BEP 44). Those who
+  are asked say at the same time how the one who asks is seen from outside. It also helps when the address at home changes while one is away.
+- **What the world sees there.** Notices under random keys, always of the same length, that only the two can read or write: key and cipher are made from the
+  secret that the two share, and each pair, each side and each day has others. Nobody can tell whose they are, that they belong together, or whether somebody called. Those who keep one see
+  the internet address that it comes from, as with everything that one asks on the internet. Nobody finds a way in by it, as the knock is still needed. Nothing else than addresses ever goes there.
+- **What it costs.** Word is left once every 50 minutes and after each change. While somebody is out and there is no way in, the computer looks every 5 seconds in the first
+  two minutes, every 20 in the first quarter of an hour, then every 45, and after a day every two minutes: some megabytes a day. A phone looks only when it finds nobody, and seldom after four times in vain.
+- **What it cannot do.** If a network uses another port for each address that one talks to, as some mobile networks and offices do, nobody can know where to call. If that is so on
+  one side only, it may work, if on both it does not. Then only somebody in between would help, which Wunoo does not have. Two phones do not find each other this way either.
 
-`scripts/away-try.sh` makes a home with a router, a mobile network and an internet on one machine, and goes out with the phone and back.
+`scripts/away-try.sh` makes a home with a router, a mobile network and an internet with a board on one machine, and goes out with the phone and back. It does so with a
+router that can be asked, and with one that lets nobody in.
 
 ## What plays elsewhere
 

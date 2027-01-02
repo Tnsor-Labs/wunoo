@@ -7239,6 +7239,7 @@ name = "wunoo-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "aws-lc-rs",
  "blake3",
  "bytes",
  "data-encoding",

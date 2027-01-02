@@ -2055,6 +2055,7 @@ impl Screen {
             Door::Off => "",
             Door::Looking => "looking",
             Door::Open { .. } => "open",
+            Door::Meets => "meets",
             Door::Shut { why: Shut::NoRouter } => "no-router",
             Door::Shut { why: Shut::Shared } => "shared",
             Door::Shut { why: Shut::Refused } => "refused",

@@ -358,7 +358,7 @@ private val abilities: List<Ability> = buildList {
             { Near.may(it) }, Ask.Permissions(permission.BLUETOOTH_CONNECT), exists = { Near.exists(it) }),
     )
     add(
-        Ability(say("Reach them from anywhere"), say("Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery."),
+        Ability(say("Reach them from anywhere"), say("Goes on through the internet when you are not at home, if a computer there has the same switch on. The two find each other in a public directory, and only they can read what it says there. Uses mobile data, and a little more of the battery."),
             { Wunoo.state.value.fromAnywhere }, Ask.Tap { Wunoo.setFromAnywhere(true) }, extra = true, end = { Wunoo.setFromAnywhere(false) }),
     )
     add(
