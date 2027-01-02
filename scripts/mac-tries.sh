@@ -21,6 +21,16 @@ until_() {
 }
 knows() { as "$1" status | python3 -c "import json,sys; sys.exit('$2' not in [d['name'] for d in json.load(sys.stdin)['devices']])"; }
 
+# Whether a program has a window on the screen.
+cat > "$top/there.swift" << 'END'
+import CoreGraphics
+import Foundation
+let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+let there = all.contains { "\($0["kCGWindowOwnerPID"]!)" == CommandLine.arguments[1] && ($0["kCGWindowLayer"] as! Int) == 0 }
+exit(there ? 0 : 1)
+END
+swiftc "$top/there.swift" -o "$top/there"
+
 for who in Anna Ben; do
     mkdir -p "$top/$who" "$top/$who-gets"
     printf '{ "name": "%s", "download_dir": "%s" }' $who "$top/$who-gets" > "$top/$who/settings.json"
@@ -28,9 +38,8 @@ for who in Anna Ben; do
     pids+=($!)
     until_ "$who is there" as $who status
 done
-# What its window does in its first moments, in case it is late.
-sample "${pids[1]}" 2 -mayDie -file seen/first.sample.txt > /dev/null 2>&1 &
-sleep 3
+# The moment its window is there, the page in it has to be whole, with the code.
+until_ "the window is there" "$top/there" "${pids[1]}"
 shot window
 sleep 3
 shot window-later
