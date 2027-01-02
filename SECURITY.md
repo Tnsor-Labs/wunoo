@@ -7,6 +7,7 @@ and how to see it. We answer there.
 What matters most:
 
 - Pairing, and who is let in afterwards (`crates/wunoo-core`: `pairing.rs`, `tls.rs`, `node.rs`)
+- The way in from the internet, for whoever switches it on: who gets an answer there, and who gets in (`door.rs`, `gate.rs`)
 - Whatever a paired device can do that nobody has said yes to
 - `wunoo-display`, the only part that runs as root (`crates/wunoo-desktop/src/helper`)
 - What anybody nearby can send without being paired: discovery, Bluetooth, and a phone that uses this

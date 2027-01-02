@@ -180,6 +180,7 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
             status = d.status(),
             signal = d.signal.takeIf { d.isOnline },
             near = d.bluetooth,
+            away = d.outside,
             online = d.isOnline,
             player = remote?.players?.let { all -> all.find { it.playing } ?: all.firstOrNull() },
             readAt = remote?.at ?: 0,
@@ -354,6 +355,8 @@ private fun Slab(
     signal: Signal? = null,
     /** It is only there by Bluetooth. */
     near: Boolean = false,
+    /** Only through the internet. */
+    away: Boolean = false,
     online: Boolean,
     player: Player?,
     readAt: Long,
@@ -549,10 +552,11 @@ private fun Slab(
                         Txt(device, style = Type.title, color = ink, lines = if (device.length > 14 && LocalDensity.current.fontScale > 1.15f) 2 else 1, fits = true)
                         val word = if (guest != null && !begun) if (there) say("Opening it there") else say("Opening it here")
                         else if (fills || !online) status else status.ifEmpty { say("Nothing playing") }
-                        if (word.isNotEmpty() || near) Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        if (word.isNotEmpty() || near || away) Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                             if (word.isNotEmpty()) Txt(word, Modifier.weight(1f, false), Type.small, ink, 1)
                             if (signal != null && word == status) Network(signal, ink)
                             if (near) Icon(painterResource(R.drawable.ic_bluetooth), say("By Bluetooth"), Modifier.size(14.dp), ink)
+                            if (away) Icon(painterResource(R.drawable.ic_globe), say("Through the internet"), Modifier.size(14.dp), ink)
                         }
                     }
                     if (more) Icon(painterResource(R.drawable.ic_opens), null, Modifier.size(20.dp).graphicsLayer { rotationZ = 180 * tray }, ink)

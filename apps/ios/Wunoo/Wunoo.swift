@@ -75,6 +75,8 @@ import UserNotifications
     @AppStorage("files") var showsFiles = false
     /// Cards take the colour of the cover, not of where it plays.
     @AppStorage("coverColours") var coverColours = true
+    /// Goes on through the internet where the other devices are not near, if one of them has a way in.
+    @AppStorage("fromAnywhere", store: Home.settings) var fromAnywhere = false { didSet { node?.setAway(on: fromAnywhere) } }
     @AppStorage("computer") private var chosen = ""
 
     let news = News()
@@ -466,6 +468,8 @@ import UserNotifications
         switch e {
         case .peers(let all): withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { peers = all }
             news.unpaired(paired)
+        // Only a computer has a way in.
+        case .door: break
         case .joined(_, let name, let through): say(toast: say("{} joined your devices, through {}", name, through))
         case .connected(let peer):
             tellBattery(to: peer)
@@ -677,7 +681,7 @@ extension Wunoo {
     func pretend() {
         known = true
         func one(_ id: String, _ name: String, _ kind: DeviceKind, _ status: PeerStatus, _ battery: UInt8?, _ signal: Signal? = nil) -> Peer {
-            Peer(id: id, name: name, kind: kind, os: "", status: status, battery: battery, charging: false, signal: signal, camera: kind == .phone, microphone: false, along: true, bluetooth: false)
+            Peer(id: id, name: name, kind: kind, os: "", status: status, battery: battery, charging: false, signal: signal, camera: kind == .phone, microphone: false, along: true, bluetooth: false, outside: false)
         }
         if ["first", "code"].contains(ProcessInfo.processInfo.environment["WUNOO_PRETEND"]) {
             peers = [one("d", "Living room tablet", .tablet, .nearby, nil)]

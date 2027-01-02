@@ -67,6 +67,29 @@ decide who belongs to the group.
 - **New addresses.** A device hears of it when it gets an address or loses one. A connection that
   went through a lost one is over at once, and not only when nothing has come for 25 seconds.
 
+## Away from home
+
+Off until somebody switches it on, on the computer and on the phone. There is no account and no server for it: the computer asks
+the router at home for a way in, and tells its paired devices where that is, while they are still at home (`door`).
+
+- **Asking the router.** In the three ways that there are, at once: PCP, NAT-PMP and UPnP. The way is asked for again every 20 minutes and after each
+  change of the network, ends by itself after two hours if the computer is gone, and is closed when Wunoo ends. If the computer has an
+  address of its own, as with IPv6, it tells them that, too: some routers let that in, others have to be told to. Only an answer of the router itself counts, and it cannot
+  send the computer to another address.
+- **Nobody is to know that there is something.** A port that answers is found within hours and tried from then on. So there is
+  a knock: the first packet of a call has to prove that its sender has the secret of one paired device (see the
+  protocol). Everything else is dropped before QUIC sees it (`gate`), since QUIC answers some things by itself. Each device has a secret of its own,
+  made from the key of the computer, so nothing has to be kept, and one that was removed knocks in vain from then on.
+- **The knock opens nothing.** What comes after it is the same as at home: both sides prove who they are with their keys.
+  Whoever has found a secret can see that there is something, and is thrown out. Nobody can pair from there.
+- **At home it is as ever.** Addresses at home get a head start of one and a half seconds, and a link at home takes the place of one through the
+  internet, which takes that of Bluetooth.
+- **On mobile data** a device says something only every 25 seconds, and new photos wait for a Wi-Fi.
+- **What it cannot do.** Many providers, above all of mobile networks, give one address to many homes. The computer sees that and says so: then only IPv6
+  helps. If the address at home changes while one is away, one finds out at home. Two phones do not find each other this way.
+
+`scripts/away-try.sh` makes a home with a router, a mobile network and an internet on one machine, and goes out with the phone and back.
+
 ## What plays elsewhere
 
 Each device tells the others what it plays, whenever that changes. On Android a media session

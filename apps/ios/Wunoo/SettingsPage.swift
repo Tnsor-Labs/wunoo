@@ -29,14 +29,14 @@ struct SettingsPage: View {
                                 Image(systemName: kindIcon(d.kind)).frame(width: large ? 56 : 28)
                                 VStack(alignment: .leading) {
                                     Text(d.name).font(.strong).multilineTextAlignment(.leading)
-                                    Text(d.isOnline ? say("Connected") : say("Out of reach")).font(.little).foregroundStyle(p.muted)
+                                    Text(d.outside ? say("Connected through the internet") : d.isOnline ? say("Connected") : say("Out of reach")).font(.little).foregroundStyle(p.muted)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
                             }
                             .foregroundStyle(p.ink).contentShape(Rectangle())
                         }
-                        .accessibilityLabel("\(d.name), \(d.isOnline ? say("Connected") : say("Out of reach"))")
+                        .accessibilityLabel("\(d.name), \(d.outside ? say("Connected through the internet") : d.isOnline ? say("Connected") : say("Out of reach"))")
                         .accessibilityHint(say("More for {}", d.name))
                     }
                     NavigationLink(say("Pair another device")) { Paper { PairPage(another: true) } }.font(.strong)
@@ -48,6 +48,12 @@ struct SettingsPage: View {
                         VStack(alignment: .leading) {
                             Text(say("Files"))
                             Text(say("Look through the files of Wunoo on this {} from your other devices, and get them there.", mine)).font(.little).foregroundStyle(p.muted)
+                        }
+                    }
+                    Toggle(isOn: $w.fromAnywhere) {
+                        VStack(alignment: .leading) {
+                            Text(say("Reach them from anywhere"))
+                            Text(say("Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery.")).font(.little).foregroundStyle(p.muted)
                         }
                     }
                     Toggle(isOn: $w.coverColours) {

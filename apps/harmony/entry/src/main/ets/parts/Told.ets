@@ -11,6 +11,8 @@ export interface Peer {
   charging: boolean;
   /** It may be seen through its camera. */
   camera: boolean;
+  /** It is there through the internet. */
+  outside: boolean;
 }
 
 export interface Player {

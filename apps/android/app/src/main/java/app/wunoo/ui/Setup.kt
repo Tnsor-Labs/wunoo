@@ -358,6 +358,10 @@ private val abilities: List<Ability> = buildList {
             { Near.may(it) }, Ask.Permissions(permission.BLUETOOTH_CONNECT), exists = { Near.exists(it) }),
     )
     add(
+        Ability(say("Reach them from anywhere"), say("Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery."),
+            { Wunoo.state.value.fromAnywhere }, Ask.Tap { Wunoo.setFromAnywhere(true) }, extra = true, end = { Wunoo.setFromAnywhere(false) }),
+    )
+    add(
         Ability(say("Stay connected"), say("Keeps the connection while the phone sleeps."),
             { it.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(it.packageName) },
             Ask.Screen { Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${it.packageName}")) }),
@@ -585,7 +589,7 @@ private fun Known(d: Peer) {
                 }
                 Column(Modifier.weight(1f, false)) {
                     Txt(d.name, style = Type.strong, lines = 1)
-                    Txt(if (d.bluetooth) say("Connected by Bluetooth") else if (d.status == PeerStatus.CONNECTED) say("Connected") else say("Out of reach"), style = Type.small, color = p.muted)
+                    Txt(if (d.bluetooth) say("Connected by Bluetooth") else if (d.outside) say("Connected through the internet") else if (d.status == PeerStatus.CONNECTED) say("Connected") else say("Out of reach"), style = Type.small, color = p.muted)
                 }
                 Icon(painterResource(R.drawable.ic_opens), null, Modifier.size(20.dp).graphicsLayer { rotationZ = 180 * tray }, p.ink)
             }

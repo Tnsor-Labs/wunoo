@@ -65,6 +65,7 @@ private struct DeviceCard: View {
                                     Image(systemName: "cellularbars", variableValue: Double(s.bars) / 4).accessibilityLabel(say("{} of 4 bars", s.bars))
                                     Text(s.kind)
                                 }
+                                if device.outside { Image(systemName: "globe").accessibilityLabel(say("Through the internet")) }
                             }
                             .font(.little).lineLimit(1)
                         }

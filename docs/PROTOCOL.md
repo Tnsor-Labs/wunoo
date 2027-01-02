@@ -11,6 +11,11 @@ The code in `crates/wunoo-core/src/proto.rs` is the reference.
   larger than 2048 bytes. `in_bluetooth` says beforehand how a device is called there, with its `name`
   and, if it knows it, its `address`. `here` tells the other one the `addrs` at which the sender is to be found, for
   as long as there is nothing but such a connection.
+- **From outside:** `outside` tells a paired device the `addrs` at which the sender is to be found from the internet, and a
+  `secret` of 32 bytes that only these two have, as hexadecimal digits. Empty `addrs` take it back. Whoever calls from there chooses the 20
+  bytes of the first connection id of QUIC so that they prove it: eight random bytes, and the first twelve of
+  their BLAKE3 hash with the secret as its key. Whatever comes from outside without that gets no
+  answer at all, not even one that QUIC gives by itself.
 - **How the link is:** `beat` says nothing, and goes in datagrams. Whoever wants to know how often a
   link falls silent sends one every few milliseconds, and looks when the confirmations come.
 - **Security:** TLS 1.3 with a certificate on both sides, post-quantum key exchange preferred.

@@ -31,6 +31,15 @@ pub struct TrustedPeer {
     /// may not know us either, which is no reason to forget it.
     pub introduced: Option<u64>,
     pub in_bluetooth: Option<InBluetooth>,
+    /// How to get to it from anywhere, if it has a way in.
+    pub outside: Option<Outside>,
+}
+
+/// See `door.rs`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Outside {
+    pub addrs: Vec<SocketAddr>,
+    pub secret: String,
 }
 
 /// How a device is called in Bluetooth, which is often not what it is called here.

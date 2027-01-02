@@ -32,17 +32,20 @@ GitHub's computers, in emulators, and on one Xiaomi and one Samsung only.
 
 ## Later
 
-- **Windows:** a second monitor, [#11](https://github.com/Tnsor-Labs/wunoo/issues/11), and messages of the computer on the phone, [#12](https://github.com/Tnsor-Labs/wunoo/issues/12)
+- **Windows:** a second monitor: [#11](https://github.com/Tnsor-Labs/wunoo/issues/11)
 - **Linux:** Flatpak, [#17](https://github.com/Tnsor-Labs/wunoo/issues/17), and Arch, [#18](https://github.com/Tnsor-Labs/wunoo/issues/18). The microphone of a computer for programs on others: [#21](https://github.com/Tnsor-Labs/wunoo/issues/21)
 - **Mac:** dragging to the edge, [#25](https://github.com/Tnsor-Labs/wunoo/issues/25), calls, [#26](https://github.com/Tnsor-Labs/wunoo/issues/26), and the phone as camera, [#27](https://github.com/Tnsor-Labs/wunoo/issues/27)
 - **iPhone:** showing its screen, [#30](https://github.com/Tnsor-Labs/wunoo/issues/30), its camera for a computer, [#31](https://github.com/Tnsor-Labs/wunoo/issues/31), and a widget, [#32](https://github.com/Tnsor-Labs/wunoo/issues/32)
 - **HarmonyOS:** showing its own screen and camera: [#34](https://github.com/Tnsor-Labs/wunoo/issues/34)
-- **Away from home**, with nobody in between who could read or list anything: [#36](https://github.com/Tnsor-Labs/wunoo/issues/36)
 - **Without any network**, large files over one that a device opens itself: [#37](https://github.com/Tnsor-Labs/wunoo/issues/37). And two phones that are near each other but
   not paired by Bluetooth, through Bluetooth Low Energy
 
 ## Done, and what is left of it
 
+- **Away from home**, with nobody in between: [#36](https://github.com/Tnsor-Labs/wunoo/issues/36). It was tried with a real router program in a small
+  internet on one of GitHub's computers, and not yet with the router of a real home. Where the provider gives one address to many homes there is no
+  way in, unless both sides have IPv6. Two devices that are both behind such a provider need somebody in between, which would have to be a clear choice, and
+  one that can read nothing.
 - **Screens.** The screen of any device on any other, live, heard and used, also shared in a call in an app on the phone. Some
   apps on Android let no other app hear them; they stay audible on the phone. With Wayland, other windows can cover the one that says
   who sees this screen, so the window of Wunoo says it as well.

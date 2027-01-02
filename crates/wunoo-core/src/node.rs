@@ -28,20 +28,26 @@ use crate::{
     change::Done,
     copied::Copies,
     discovery::{self, Discovery, Found},
+    door::{self, Door, Opened as WayIn, Secret, Ways},
     far::Shared,
     flow::Calm,
+    gate::Gate,
     identity::{DeviceId, Identity, validate_id},
     net,
     pairing::{CodePairing, OpenLink, PairLink},
     pictures::Pictures,
     pipe::Pipe,
     proto::*,
-    store::{InBluetooth, MAX_ADDRS, Store, TrustedPeer},
+    store::{InBluetooth, MAX_ADDRS, Outside, Store, TrustedPeer},
     tls,
     transfer::{TransferUpdate, Transfers},
 };
 
 const HANDSHAKE: Duration = Duration::from_secs(8);
+/// A mobile network may have to wake up first.
+const FAR_HANDSHAKE: Duration = Duration::from_secs(15);
+/// What is at home is tried so much earlier than the way from outside.
+const HEAD_START: Duration = Duration::from_millis(1500);
 /// How long an unpaired device may stay connected.
 const UNPAIRED_LIMIT: Duration = Duration::from_secs(180);
 const MAX_UNPAIRED: usize = 8;
@@ -121,6 +127,9 @@ pub struct Peer {
     pub along: bool,
     /// It is connected, but no network leads there, only something slower such as Bluetooth.
     pub bluetooth: bool,
+    /// It is connected through the internet: one of the two is not at home. What can wait should, as it may
+    /// cost money.
+    pub outside: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -137,6 +146,8 @@ pub enum Event {
     Joined { peer: String, name: String, through: String },
     Message { peer: String, msg: Msg },
     Transfer { update: TransferUpdate },
+    /// Whether the others find a way in from outside, see [`Node::set_away`].
+    Door { door: Door },
 }
 
 /// Called from network threads. Must return quickly, and not call the node from there.
@@ -177,6 +188,8 @@ struct Live {
     since: Instant,
     /// It goes through something else than a network, see `pipe.rs`.
     pipe: bool,
+    /// It goes through the internet, see `door.rs`.
+    outside: bool,
     /// The address of this device that it uses.
     from: Option<IpAddr>,
     /// Both sides trust each other; feature messages flow.
@@ -376,6 +389,17 @@ pub(crate) struct Inner {
     unsettled: Mutex<Instant>,
     /// The ports here by which others come in without a network.
     pipes: Mutex<HashSet<u16>>,
+    /// The devices find each other from outside as well.
+    away: AtomicBool,
+    door: Mutex<Door>,
+    gate: Arc<Gate>,
+    /// What the router has opened.
+    opened: Mutex<Option<WayIn>>,
+    /// Another network, or it was turned on or off.
+    knob: Notify,
+    /// In tests everybody is on this machine, and no router is asked.
+    #[cfg(test)]
+    ways: Mutex<Option<Ways>>,
     stop: CancellationToken,
 }
 
@@ -554,6 +578,7 @@ impl Node {
         for c in conns {
             c.close(0u32.into(), b"network changed");
         }
+        self.inner.knob.notify_one();
         let inner = self.inner.clone();
         self.handle.spawn_blocking(move || inner.restart_discovery());
         self.reconnect();
@@ -603,6 +628,22 @@ impl Node {
         self.inner.on_lost(&label);
     }
 
+    /// Whether the devices find each other when one of them is not at home. A computer asks the router for a way
+    /// in then, and tells the others where that is. A device on battery only goes to where others have one.
+    /// Off until this is called.
+    pub fn set_away(&self, on: bool) {
+        if self.inner.away.swap(on, Relaxed) != on {
+            self.inner.gate.shut.store(on, Relaxed);
+            self.inner.knob.notify_one();
+            self.reconnect();
+        }
+    }
+
+    /// Whether there is a way in. [`Event::Door`] tells when that changes.
+    pub fn door(&self) -> Door {
+        self.inner.door.lock().clone()
+    }
+
     /// Try to reach every offline paired device now.
     pub fn reconnect(&self) {
         let mut s = self.inner.state.lock();
@@ -644,9 +685,17 @@ impl Node {
         self.inner.stop.cancel();
         self.inner.discovery.lock().take();
         let e = self.inner.endpoint.clone();
+        let open = self.inner.opened.lock().take();
         // Must not run on a runtime thread, where blocking is not allowed.
         let _ = std::thread::spawn(move || {
-            rt.block_on(async { timeout(Duration::from_millis(500), e.wait_idle()).await.ok() });
+            rt.block_on(async {
+                let shuts = async {
+                    if let Some(o) = open {
+                        let _ = timeout(Duration::from_millis(1500), door::close(&o)).await;
+                    }
+                };
+                let _ = tokio::join!(timeout(Duration::from_millis(500), e.wait_idle()), shuts);
+            });
             // Whoever starts again right away must not meet somebody who still writes to a file or moves it.
             rt.shutdown_timeout(Duration::from_secs(2));
         })
@@ -674,14 +723,11 @@ impl Node {
 
         let socket = net::bind(if cfg.port == 0 { net::DEFAULT_PORT } else { cfg.port })?;
         let port = socket.local_addr()?.port();
-        let endpoint = {
+        let (endpoint, gate) = {
             let _g = rt.enter();
-            quinn::Endpoint::new(
-                quinn::EndpointConfig::default(),
-                Some(tls::server_config(&identity, !cfg.on_battery)?),
-                socket,
-                Arc::new(quinn::TokioRuntime),
-            )?
+            let (gate, config) = Gate::before(socket)?;
+            let server = tls::server_config(&identity, !cfg.on_battery)?;
+            (quinn::Endpoint::new_with_abstract_socket(config, Some(server), gate.clone(), Arc::new(quinn::TokioRuntime))?, gate)
         };
         let now = Instant::now();
         let redial = store
@@ -725,13 +771,26 @@ impl Node {
             discovery: Mutex::new(None),
             unsettled: Mutex::new(Instant::now() + UNSETTLED),
             pipes: Mutex::default(),
+            away: AtomicBool::new(false),
+            door: Mutex::new(Door::Off),
+            gate,
+            opened: Mutex::default(),
+            knob: Notify::new(),
+            #[cfg(test)]
+            ways: Mutex::default(),
             stop: CancellationToken::new(),
             cfg,
+        });
+        let weak = Arc::downgrade(&inner);
+        inner.gate.lets_in(move |from, knock| {
+            let Some(me) = weak.upgrade() else { return false };
+            !me.comes_from_outside(from) || knock.is_some_and(|k| me.who_knocks(k).is_some())
         });
         inner.clean_stale_partials();
         inner.load_queue();
         handle.spawn(inner.clone().accept_loop());
         handle.spawn(inner.clone().redial_loop());
+        handle.spawn(inner.clone().door_loop());
         let i = inner.clone();
         handle.spawn_blocking(move || i.restart_discovery());
         tracing::info!(id = %inner.id, port, "node started");
@@ -777,6 +836,7 @@ impl Inner {
                     microphone: live.is_some_and(|l| l.microphone),
                     along: live.is_some_and(|l| l.along),
                     bluetooth: live.is_some_and(|l| l.pipe),
+                    outside: live.is_some_and(|l| l.outside),
                 }
             })
             .collect();
@@ -793,6 +853,7 @@ impl Inner {
             microphone: false,
             along: false,
             bluetooth: false,
+            outside: false,
         }));
         let rank = |p: &Peer| match p.status {
             PeerStatus::Connected => 0,
@@ -894,7 +955,7 @@ impl Inner {
             let mut s = self.state.lock();
             s.nearby.insert(id.clone(), f);
             // Or it is only there by something slower.
-            let wanted = s.live.get(&id).is_none_or(|l| l.pipe);
+            let wanted = s.live.get(&id).is_none_or(|l| l.pipe || l.outside);
             if wanted && let Some(r) = s.redial.get_mut(&id) {
                 r.attempts = 0;
                 r.next = Instant::now();
@@ -916,10 +977,31 @@ impl Inner {
     async fn accept_loop(self: Arc<Self>) {
         while let Some(incoming) = self.endpoint.accept().await {
             let me = self.clone();
+            // Only from outside everybody is a stranger. Whoever does not know the secret hears nothing at all.
+            let guest = if self.away.load(Relaxed) && self.comes_from_outside(incoming.remote_address()) {
+                match self.who_knocks(&incoming.orig_dst_cid()) {
+                    Some(id) => Some(id),
+                    None => {
+                        incoming.ignore();
+                        continue;
+                    }
+                }
+            } else {
+                None
+            };
             tokio::spawn(async move {
                 let r = async {
-                    let conn = timeout(HANDSHAKE, incoming).await??;
-                    me.clone().establish(conn, false, false).await
+                    let Some(guest) = guest else {
+                        let conn = timeout(HANDSHAKE, incoming).await??;
+                        return me.clone().establish(conn, false, false, false).await;
+                    };
+                    let config = tls::far_server_config(&me.identity, !me.cfg.on_battery)?;
+                    let conn = timeout(FAR_HANDSHAKE, incoming.accept_with(Arc::new(config))?).await??;
+                    if tls::peer_id(&conn)? != guest {
+                        conn.close(0u32.into(), b"");
+                        bail!("it came with the secret of another device");
+                    }
+                    me.clone().establish(conn, false, false, true).await
                 };
                 if let Err(e) = r.await {
                     tracing::debug!("incoming connection dropped: {e:#}");
@@ -941,7 +1023,9 @@ impl Inner {
                 let State { store, nearby, live, redial, .. } = &mut *s;
                 eager |= redial.is_empty();
                 for (id, r) in redial.iter_mut() {
-                    let there = live.get(id).is_some_and(|l| l.active && !l.pipe);
+                    // One that is near has a better way.
+                    let detour = |l: &Live| l.outside && nearby.contains_key(id);
+                    let there = live.get(id).is_some_and(|l| l.active && !l.pipe && !detour(l));
                     eager |= !there && r.attempts <= HOPEFUL;
                     if r.busy || there {
                         continue;
@@ -956,13 +1040,15 @@ impl Inner {
                             addrs.push(*a);
                         }
                     }
+                    let far = store.peers.get(id).and_then(|p| p.outside.clone());
+                    let far = far.filter(|_| self.away.load(Relaxed) && !live.get(id).is_some_and(|l| l.active && l.outside));
                     r.attempts += 1;
                     let cap = if awaited.contains(id) { 4 } else if self.cfg.on_battery { 300 } else { 45 };
                     r.next = now + Duration::from_secs((1u64 << r.attempts.min(8)).min(cap));
                     soonest = soonest.min(r.next);
-                    if !addrs.is_empty() {
+                    if !addrs.is_empty() || far.is_some() {
                         r.busy = true;
-                        due.push((id.clone(), addrs));
+                        due.push((id.clone(), addrs, far));
                     }
                 }
             }
@@ -980,11 +1066,11 @@ impl Inner {
                 // It is just starting anew.
                 None => soonest = soonest.min(now + Duration::from_secs(2)),
             }
-            for (id, addrs) in due {
+            for (id, addrs, far) in due {
                 let me = self.clone();
                 tokio::spawn(async move {
                     tracing::debug!(me = %&me.id[..8], peer = %&id[..8], "dialling {addrs:?}");
-                    if let Err(e) = me.dial(Some(id.clone()), addrs, false).await {
+                    if let Err(e) = me.dial_from_anywhere(id.clone(), addrs, far).await {
                         tracing::debug!(peer = %&id[..8], "dial failed: {e:#}");
                     }
                     if let Some(r) = me.state.lock().redial.get_mut(&id) {
@@ -1037,6 +1123,42 @@ impl Inner {
         !self.cfg.on_battery || !matches!(id.and_then(kind), Some(DeviceKind::Laptop | DeviceKind::Desktop))
     }
 
+    /// The same as [`Self::dial`], and a little later where `far` leads to: at home that would be a detour, if
+    /// the router knows that way at all.
+    async fn dial_from_anywhere(self: &Arc<Self>, id: DeviceId, addrs: Vec<SocketAddr>, far: Option<Outside>) -> Result<DeviceId> {
+        let Some(far) = far else { return self.dial(Some(id), addrs, false).await };
+        let wait = if addrs.is_empty() { Duration::ZERO } else { HEAD_START };
+        let goes = async {
+            tokio::time::sleep(wait).await;
+            let secret = Secret::read(&far.secret).context("no secret")?;
+            let config = tls::far_client_config(&self.identity, id.clone(), self.keeps_warm(Some(&id)), secret)?;
+            let mut last = anyhow!("nobody is there");
+            let mut attempts = JoinSet::new();
+            for a in far.addrs {
+                match self.endpoint.connect_with(config.clone(), a, "wunoo") {
+                    Ok(c) => {
+                        attempts.spawn(async move { anyhow::Ok(timeout(FAR_HANDSHAKE, c).await??) });
+                    }
+                    // This network has no IPv6, for example.
+                    Err(e) => last = e.into(),
+                }
+            }
+            while let Some(r) = attempts.join_next().await {
+                match r? {
+                    Ok(conn) => return self.clone().establish(conn, true, false, true).await,
+                    Err(e) => last = e,
+                }
+            }
+            Err(last.context("from outside"))
+        };
+        let near = self.dial(Some(id.clone()), addrs, false);
+        tokio::pin!(goes, near);
+        tokio::select! {
+            r = &mut near => if r.is_ok() { r } else { goes.await },
+            r = &mut goes => if r.is_ok() { r } else { near.await },
+        }
+    }
+
     /// Races all addresses; the first to complete a handshake wins. `by_hand`: somebody wants to
     /// pair the two.
     async fn dial(self: &Arc<Self>, id: Option<DeviceId>, addrs: Vec<SocketAddr>, by_hand: bool) -> Result<DeviceId> {
@@ -1056,7 +1178,7 @@ impl Inner {
         let mut last = anyhow!("could not reach the device");
         while let Some(r) = attempts.join_next().await {
             match r? {
-                Ok(conn) => return self.clone().establish(conn, true, by_hand).await,
+                Ok(conn) => return self.clone().establish(conn, true, by_hand, false).await,
                 Err(e) => {
                     tracing::debug!("no answer {e:#}");
                     last = e;
@@ -1112,6 +1234,131 @@ impl Inner {
         }
     }
 
+    /// Somebody who is not in the network of this device. Some routers say that all who come in are themselves.
+    fn comes_from_outside(&self, who: SocketAddr) -> bool {
+        #[cfg(test)]
+        if self.ways.lock().as_ref().is_some_and(|w| w.anywhere) {
+            return true;
+        }
+        let ip = who.ip().to_canonical();
+        let router = self.opened.lock().as_ref().and_then(WayIn::router);
+        door::is_outside(ip) || Some(ip) == router.map(IpAddr::V4)
+    }
+
+    fn secret_for(&self, guest: &str) -> Secret {
+        Secret::of(self.identity.private_key().secret_der(), guest)
+    }
+
+    fn who_knocks(&self, k: &[u8]) -> Option<DeviceId> {
+        let all: Vec<DeviceId> = self.state.lock().store.peers.keys().cloned().collect();
+        all.into_iter().find(|id| self.secret_for(id).is_knock(k))
+    }
+
+    /// Keeps a way in for as long as somebody wants it, and asks the router for it again in time.
+    async fn door_loop(self: Arc<Self>) {
+        let mut tries = 0;
+        loop {
+            let on = self.away.load(Relaxed) && !self.cfg.on_battery;
+            let wait = if on {
+                let before = self.opened.lock().clone();
+                if before.is_none() {
+                    self.set_door(Door::Looking);
+                }
+                #[cfg(test)]
+                let ways = self.ways.lock().clone().unwrap_or_else(Ways::usual);
+                #[cfg(not(test))]
+                let ways = Ways::usual();
+                let got = door::open(&ways, self.port, door::outer_port(&self.id), before.as_ref()).await;
+                // It was turned off meanwhile.
+                if !self.away.load(Relaxed) {
+                    *self.opened.lock() = got.ok().or(before);
+                    continue;
+                }
+                match got {
+                    Ok(o) => {
+                        tries = 0;
+                        let at = o.at.to_string();
+                        *self.opened.lock() = Some(o);
+                        self.set_door(Door::Open { at });
+                        // A router may have got another address, or has started anew and knows nothing any more.
+                        Duration::from_secs(20 * 60)
+                    }
+                    Err(why) => {
+                        *self.opened.lock() = None;
+                        self.set_door(Door::Shut { why });
+                        tries += 1;
+                        Duration::from_secs(60 * (1 << tries.min(5)))
+                    }
+                }
+            } else {
+                tries = 0;
+                let open = self.opened.lock().take();
+                if let Some(o) = open {
+                    door::close(&o).await;
+                }
+                self.set_door(Door::Off);
+                Duration::from_secs(24 * 60 * 60)
+            };
+            tokio::select! {
+                _ = tokio::time::sleep(wait) => {}
+                _ = self.knob.notified() => {
+                    // A new network takes a moment.
+                    if on && self.away.load(Relaxed) { tokio::time::sleep(Duration::from_secs(2)).await; }
+                }
+                _ = self.stop.cancelled() => return,
+            }
+        }
+    }
+
+    fn set_door(&self, new: Door) {
+        {
+            let mut d = self.door.lock();
+            if *d == new {
+                return;
+            }
+            tracing::info!("from outside: {new:?}");
+            *d = new.clone();
+        }
+        if !matches!(new, Door::Looking) {
+            self.say_outside(None);
+        }
+        self.emit(Event::Door { door: new });
+    }
+
+    /// To that device, or to all of them.
+    fn say_outside(&self, to: Option<&str>) {
+        if self.cfg.on_battery {
+            return;
+        }
+        let mut addrs = vec![];
+        if self.away.load(Relaxed) {
+            addrs.extend(self.opened.lock().as_ref().map(|o| o.at.to_string()));
+            // Many routers let these in, or can be told to. Then it does not matter who shares an address.
+            addrs.extend(door::own_global().into_iter().map(|ip| SocketAddr::new(ip.into(), self.port).to_string()));
+        }
+        let s = self.state.lock();
+        for (id, l) in s.live.iter().filter(|(id, l)| l.active && to.is_none_or(|t| t == *id)) {
+            let secret = if addrs.is_empty() { String::new() } else { self.secret_for(id).written() };
+            let _ = l.tx.send(Msg::Outside { addrs: addrs.clone(), secret });
+        }
+    }
+
+    fn on_outside(&self, id: &str, addrs: &[String], secret: String) {
+        #[cfg(test)]
+        let any = self.ways.lock().is_some();
+        #[cfg(not(test))]
+        let any = false;
+        let addrs: Vec<SocketAddr> = addrs.iter().filter_map(|a| a.parse().ok()).filter(|a: &SocketAddr| any || door::is_global(a.ip())).take(MAX_ADDRS).collect();
+        let new = (!addrs.is_empty() && Secret::read(&secret).is_some()).then_some(Outside { addrs, secret });
+        let mut s = self.state.lock();
+        if let Some(p) = s.store.peers.get_mut(id)
+            && p.outside != new
+        {
+            p.outside = new;
+            s.store.save();
+        }
+    }
+
     /// To a device that no network leads to, or to all of them: maybe one does by now, and it does
     /// not know how to find this one there.
     fn say_where(&self, to: Option<&str>) {
@@ -1147,7 +1394,7 @@ impl Inner {
     }
 
     /// Exchanges hellos and registers the session. Returns once it is usable.
-    async fn establish(self: Arc<Self>, conn: quinn::Connection, dialed: bool, by_hand: bool) -> Result<DeviceId> {
+    async fn establish(self: Arc<Self>, conn: quinn::Connection, dialed: bool, by_hand: bool, outside: bool) -> Result<DeviceId> {
         let id = tls::peer_id(&conn)?;
         if id == self.id {
             conn.close(0u32.into(), b"self");
@@ -1162,6 +1409,10 @@ impl Inner {
             (s.store.peers.get(&id).map(|p| p.since), s.name.clone())
         };
         let trusted = since.is_some();
+        if outside && !trusted {
+            conn.close(0u32.into(), b"");
+            bail!("nobody gets to know a new device through the internet");
+        }
         // Over another connection, while this one began.
         let paired_since = |s: &State| s.store.peers.get(&id).is_some_and(|p| Some(p.since) != since);
         let lends = self.camera.load(Relaxed);
@@ -1231,9 +1482,11 @@ impl Inner {
                 // Both ends apply the same rule, so they keep the same connection: the one
                 // dialled by the smaller id. When one dials twice, it has most likely lost the
                 // first one. But not if somebody pairs it just as it looks for the other by itself.
-                let loses = if old.pipe != pipe {
-                    // A network is better than anything else.
-                    pipe
+                let worth = |pipe, outside| if pipe { 0 } else if outside { 1 } else { 2 };
+                let (is, was) = (worth(pipe, outside), worth(old.pipe, old.outside));
+                let loses = if is != was {
+                    // The network at home is better than the internet, and that better than anything else.
+                    is < was
                 } else if old.dialed != dialed {
                     dialed != (self.id < id)
                 } else {
@@ -1268,6 +1521,7 @@ impl Inner {
                     dialed,
                     since: Instant::now(),
                     pipe,
+                    outside,
                     from,
                     // From the start, for messages still arriving on the one it replaces.
                     active,
@@ -1517,8 +1771,8 @@ impl Inner {
             p.name = l.name.clone();
             p.kind = l.kind;
             p.os = l.os.clone();
-            let pipe = l.pipe;
-            let moved = !pipe && p.remember(l.callback);
+            // Where somebody is in the internet says nothing about the next time.
+            let moved = !l.pipe && !l.outside && p.remember(l.callback);
             // Others may be looking for it where it used to be.
             new |= moved;
             if changed || moved || !known {
@@ -1535,6 +1789,7 @@ impl Inner {
         }
         self.emit_peers();
         self.say_where(Some(id));
+        self.say_outside(Some(id));
         self.tell_shares(id);
         self.resume_transfers(id);
         if new { self.share_group() } else { self.introduce_to(id) }
@@ -1648,6 +1903,7 @@ impl Inner {
                         since,
                         introduced: Some(now_ms()),
                         in_bluetooth: None,
+                        outside: None,
                     },
                 );
                 redial.insert(m.id.clone(), Redial { attempts: 0, next: Instant::now(), busy: false });
@@ -1731,6 +1987,7 @@ impl Inner {
             Msg::Hello { .. } | Msg::Beat | Msg::Unknown => {}
             Msg::Group { members, removed } => self.on_group(id, members, removed),
             Msg::Here { addrs } => self.on_where(id, &addrs),
+            Msg::Outside { addrs, secret } => self.on_outside(id, &addrs, secret),
             Msg::InBluetooth { name, address } => {
                 let new = InBluetooth { name: name.chars().take(250).collect(), address: address.chars().take(17).collect() };
                 let mut s = self.state.lock();
@@ -2016,5 +2273,164 @@ mod tests {
         }
         node.shutdown();
         assert!(written.load(Relaxed));
+    }
+
+    struct Tells(Mutex<std::sync::mpsc::Sender<Event>>);
+    impl EventSink for Tells {
+        fn on_event(&self, e: Event) {
+            let _ = self.0.lock().send(e);
+        }
+    }
+
+    struct Dev {
+        node: Arc<Node>,
+        hears: std::sync::mpsc::Receiver<Event>,
+        _home: tempfile::TempDir,
+    }
+
+    impl Dev {
+        fn new(name: &str, on_battery: bool) -> Self {
+            let home = tempfile::tempdir().unwrap();
+            let p = |s: &str| home.path().join(s).display().to_string();
+            let (tx, hears) = std::sync::mpsc::channel();
+            let cfg = NodeConfig {
+                data_dir: p("data"), download_dir: p("downloads"), name: name.into(), os: "test".into(), discovery: false, on_battery,
+                kind: if on_battery { DeviceKind::Phone } else { DeviceKind::Desktop },
+                port: std::net::UdpSocket::bind("[::]:0").unwrap().local_addr().unwrap().port(),
+                camera: false, microphone: false, along: false,
+            };
+            Self { node: Node::start(cfg, Arc::new(Tells(Mutex::new(tx)))).unwrap(), hears, _home: home }
+        }
+
+        fn hear<T>(&self, what: &str, is: impl Fn(&Event) -> Option<T>) -> T {
+            let end = Instant::now() + Duration::from_secs(60);
+            loop {
+                let e = self.hears.recv_timeout(end.saturating_duration_since(Instant::now())).unwrap_or_else(|_| panic!("never heard: {what}"));
+                if let Some(t) = is(&e) {
+                    return t;
+                }
+            }
+        }
+
+        fn sees(&self, other: &Dev) -> Option<Peer> {
+            self.node.peers().into_iter().find(|p| p.id == other.node.id())
+        }
+
+        fn until(&self, what: &str, is: impl Fn() -> bool) {
+            let end = Instant::now() + Duration::from_secs(60);
+            while !is() {
+                assert!(Instant::now() < end, "never: {what}");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+
+        /// It is not at home any more. Where the two were leads nowhere now.
+        fn leaves(&self, other: &Dev) {
+            for (a, b) in [(self, other), (other, self)] {
+                a.node.inner.state.lock().store.peers.get_mut(&b.node.id()).unwrap().addrs.clear();
+            }
+            let conn = self.node.inner.state.lock().live.get(&other.node.id()).map(|l| l.conn.clone());
+            conn.inspect(|c| c.close(0u32.into(), b"left"));
+        }
+    }
+
+    /// Two that are paired. The router of the first one is `router`, and nobody here is at home.
+    fn apart(router: SocketAddr) -> (Dev, Dev) {
+        let (home, phone) = (Dev::new("home", false), Dev::new("phone", true));
+        let link = home.node.create_pair_link();
+        phone.node.pair_with_link(format!("{link}&a=127.0.0.1:{}", home.node.port())).unwrap();
+        for (a, b) in [(&home, &phone), (&phone, &home)] {
+            a.hear("the other one is there", |e| matches!(e, Event::Connected { peer } if *peer == b.node.id()).then_some(()));
+            let SocketAddr::V4(router) = router else { unreachable!() };
+            *a.node.inner.ways.lock() = Some(Ways { routers: vec![router], all: (std::net::Ipv4Addr::LOCALHOST, 9).into(), anywhere: true });
+        }
+        (home, phone)
+    }
+
+    #[test]
+    fn it_comes_home_from_anywhere_and_nobody_else_sees_the_door() {
+        let router = door::tests::Router::pcp();
+        let (home, phone) = apart(router.at);
+        assert!(!phone.sees(&home).unwrap().outside);
+        home.node.set_away(true);
+        let at = home.hear("it is open", |e| if let Event::Door { door: Door::Open { at } } = e { Some(at.clone()) } else { None });
+        assert_eq!((home.node.door(), router.open()), (Door::Open { at: at.clone() }, 1));
+        // A router that lets another port through to this one is not what is tried here.
+        assert_eq!(at, format!("127.0.0.1:{}", home.node.port()));
+        let id = home.node.id();
+        phone.until("it knows where that is", || phone.node.inner.state.lock().store.peers[&id].outside.is_some());
+
+        // Somewhere else. As long as nobody has turned it on there, it does not go that way.
+        phone.leaves(&home);
+        std::thread::sleep(Duration::from_secs(3));
+        assert_eq!(phone.sees(&home).unwrap().status, PeerStatus::Offline);
+        phone.node.set_away(true);
+        phone.until("it is at home again", || phone.sees(&home).unwrap().status == PeerStatus::Connected);
+        assert!(phone.sees(&home).unwrap().outside);
+        home.until("and is seen there", || home.sees(&phone).unwrap().outside);
+        assert!(phone.node.send(id.clone(), Msg::Ring { on: true }));
+        home.hear("what it says", |e| matches!(e, Event::Message { msg: Msg::Ring { on: true }, .. }).then_some(()));
+        // Where it is now is no place to look for it later.
+        assert!(phone.node.inner.state.lock().store.peers[&id].addrs.is_empty());
+
+        // Strangers: one that tries every address, one with a secret that is none, and one that was paired with
+        // another device. None of them gets a single word.
+        let stranger = Dev::new("stranger", false);
+        let inner = &stranger.node.inner;
+        let plain = tls::client_config(&inner.identity, None, true).unwrap();
+        let wrong = tls::far_client_config(&inner.identity, id.clone(), true, stranger.node.inner.secret_for(&phone.node.id())).unwrap();
+        // And one that has found the secret of the phone, but not its key. That one sees that there is something.
+        let stolen = Secret::read(&phone.node.inner.state.lock().store.peers[&id].outside.clone().unwrap().secret).unwrap();
+        let stolen = tls::far_client_config(&inner.identity, id.clone(), true, stolen).unwrap();
+        let knocks = |config| {
+            stranger.node.handle.block_on(async {
+                let c = inner.endpoint.connect_with(config, at.parse().unwrap(), "wunoo").unwrap();
+                match timeout(Duration::from_secs(4), c).await {
+                    Err(_) => "silence".to_owned(),
+                    Ok(Err(e)) => format!("error {e}"),
+                    Ok(Ok(conn)) => match timeout(Duration::from_secs(4), conn.closed()).await {
+                        Ok(_) => "thrown out".into(),
+                        Err(_) => "it is in".into(),
+                    },
+                }
+            })
+        };
+        assert_eq!((knocks(plain).as_str(), knocks(wrong).as_str(), knocks(stolen).as_str()), ("silence", "silence", "thrown out"));
+        assert!(home.sees(&stranger).is_none());
+        // What QUIC would answer by itself: to another version, and to a link that is none.
+        let s = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        s.set_read_timeout(Some(Duration::from_millis(700))).unwrap();
+        for first in [&[0xca, 0x1a, 0x2a, 0x3a, 0x4a, 8][..], &[0x43], &[0xc3, 0, 0, 0, 1, 8]] {
+            s.send_to(&[first, &[7; 1200]].concat(), &at).unwrap();
+            assert!(s.recv(&mut [0; 2000]).is_err(), "it has answered {first:?}");
+        }
+
+        // The phone is given away. What it knows opens nothing any more, as soon as it is removed.
+        home.node.unpair(phone.node.id());
+        let secret = Secret::of(home.node.inner.identity.private_key().secret_der(), &phone.node.id());
+        assert!(home.node.inner.who_knocks(&secret.knock()).is_none());
+
+        home.node.set_away(false);
+        home.hear("it is closed", |e| matches!(e, Event::Door { door: Door::Off }).then_some(()));
+        assert_eq!(router.open(), 0);
+    }
+
+    #[test]
+    fn what_is_closed_is_not_looked_for_any_more() {
+        let router = door::tests::Router::pcp();
+        let (home, phone) = apart(router.at);
+        phone.node.set_away(true);
+        home.node.set_away(true);
+        let id = home.node.id();
+        let knows = || phone.node.inner.state.lock().store.peers[&id].outside.is_some();
+        phone.until("it knows the way", knows);
+        home.node.set_away(false);
+        phone.until("it has forgotten it", || !knows());
+        // And what was open is closed when Wunoo ends.
+        home.node.set_away(true);
+        phone.until("it knows the way again", knows);
+        assert_eq!(router.open(), 1);
+        home.node.shutdown();
+        assert_eq!(router.open(), 0);
     }
 }

@@ -98,6 +98,8 @@ export class Wunoo {
   @Trace pastes: boolean = true;
   /** Cards take the colour of the cover. */
   @Trace covers: boolean = false;
+  /** Goes on through the internet where the other devices are not near, if one of them has a way in. */
+  @Trace anywhere: boolean = false;
   /** Edges around everything, and no pale words. The system has a setting for that, but tells it only to its own apps. */
   @Trace strong: boolean = false;
   /** The letters of the system are so large that little fits beside each other. */
@@ -173,6 +175,7 @@ export class Wunoo {
       this.name = this.kept.getSync('name', this.name) as string;
       this.pastes = this.kept.getSync('pastes', true) as boolean;
       this.covers = this.kept.getSync('covers', false) as boolean;
+      this.anywhere = this.kept.getSync('anywhere', false) as boolean;
       this.strong = this.kept.getSync('strong', false) as boolean;
       this.chats.on = this.kept.getSync('news', false) as boolean;
       if (!fs.accessSync(gets)) {
@@ -191,6 +194,7 @@ export class Wunoo {
     try {
       core.start(JSON.stringify(c), (said: string) => this.hear(JSON.parse(said) as Told));
       this.runs = true;
+      this.ask({ do: 'away', on: this.anywhere });
       const all: Ask = { do: 'peers' };
       this.peers = JSON.parse(core.ask(JSON.stringify(all))) as Peer[];
       this.known = true;
@@ -314,6 +318,12 @@ export class Wunoo {
   setCovers(on: boolean): void {
     this.covers = on;
     this.keep('covers', on);
+  }
+
+  setAnywhere(on: boolean): void {
+    this.anywhere = on;
+    this.keep('anywhere', on);
+    this.ask({ do: 'away', on: on });
   }
 
   setStrong(on: boolean): void {

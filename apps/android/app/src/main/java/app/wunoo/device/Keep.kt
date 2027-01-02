@@ -6,6 +6,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -128,8 +129,8 @@ object Keep {
         Wunoo.scope.launch(Dispatchers.IO) {
             one.withLock {
                 val d = Wunoo.state.value.peers.find { it.id == peer }
-                // They are too large for Bluetooth.
-                val there = d != null && d.isOnline && !d.bluetooth
+                // They are too large for Bluetooth, and for what a mobile network costs.
+                val there = d != null && d.isOnline && !d.bluetooth && !(d.outside && c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
                 if (!there || peer in batches || !Photos.allowed(c)) return@launch
                 val mark = Mark.of(prefs(c).getString(peer, null)) ?: return@launch
                 val (files, then) = since(c, mark)

@@ -363,6 +363,14 @@ pub enum Msg {
         #[serde(default)]
         addrs: Vec<String>,
     },
+    /// Where this device is to be found from anywhere, and the secret that opens it for the one that hears
+    /// this, see `door.rs`. Nowhere any more, if there is no address.
+    Outside {
+        #[serde(default)]
+        addrs: Vec<String>,
+        #[serde(default)]
+        secret: String,
+    },
     Unpair,
     /// Who else belongs to the user. Pairing with one device pairs with all of them.
     Group {

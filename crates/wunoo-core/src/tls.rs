@@ -133,7 +133,26 @@ const WARM: Duration = Duration::from_secs(8);
 /// The other one only asks if it hears nothing of that, as a phone may be asleep.
 const ASKS: Duration = Duration::from_secs(12);
 
+/// Through the internet, over a mobile network, every word wakes the radio of a phone for seconds. But whatever is
+/// in between forgets a link on which nothing is said, often after half a minute.
+const WARM_FAR: Duration = Duration::from_secs(25);
+
+/// How a link is that comes through the internet.
+fn far(warm: bool) -> Arc<quinn::TransportConfig> {
+    let mut t = common();
+    t.max_idle_timeout(Some(Duration::from_secs(80).try_into().unwrap()));
+    t.keep_alive_interval(Some(if warm { WARM_FAR } else { WARM_FAR + Duration::from_secs(5) }));
+    Arc::new(t)
+}
+
 fn transport(warm: bool) -> Arc<quinn::TransportConfig> {
+    let mut t = common();
+    t.max_idle_timeout(Some(Duration::from_secs(25).try_into().unwrap()));
+    t.keep_alive_interval(Some(if warm { WARM } else { ASKS }));
+    Arc::new(t)
+}
+
+fn common() -> quinn::TransportConfig {
     let mut t = quinn::TransportConfig::default();
     // One file fills a fast Wi-Fi link at realistic latencies. What is on its way counts as
     // sent, so more would only let the progress run ahead.
@@ -146,12 +165,25 @@ fn transport(warm: bool) -> Arc<quinn::TransportConfig> {
     // A guess, for as long as nothing came back: a first packet that gets lost is sent again after
     // three times this.
     t.initial_rtt(Duration::from_millis(100));
-    t.max_idle_timeout(Some(Duration::from_secs(25).try_into().unwrap()));
-    t.keep_alive_interval(Some(if warm { WARM } else { ASKS }));
     // A file manager looks at many files at once, see `far.rs`.
     t.max_concurrent_bidi_streams(32u32.into());
     t.max_concurrent_uni_streams(64u32.into());
-    Arc::new(t)
+    t
+}
+
+/// The same for a link that comes through the internet.
+pub fn far_server_config(me: &Identity, warm: bool) -> Result<quinn::ServerConfig> {
+    let mut c = server_config(me, warm)?;
+    c.transport_config(far(warm));
+    Ok(c)
+}
+
+/// And to go out to one, with what opens it.
+pub fn far_client_config(me: &Identity, expected: DeviceId, warm: bool, secret: crate::door::Secret) -> Result<quinn::ClientConfig> {
+    let mut c = client_config(me, Some(expected), warm)?;
+    c.transport_config(far(warm));
+    c.initial_dst_cid_provider(Arc::new(move || secret.knock()));
+    Ok(c)
 }
 
 /// `warm`: this side keeps the links warm.

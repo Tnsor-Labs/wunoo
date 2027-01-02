@@ -32,10 +32,12 @@ enum Home {
 
     /// Starts the core as this device. Not on the main thread.
     static func start(_ name: String, _ kind: DeviceKind, _ os: String, port: UInt16, along: Bool = false, _ sink: EventSink) throws -> Node {
-        try Node.start(cfg: NodeConfig(
+        let n = try Node.start(cfg: NodeConfig(
             dataDir: node.path, downloadDir: arrives.path, name: name, kind: kind, os: os, port: port,
             discovery: false, onBattery: true, camera: false, microphone: false, along: along
         ), sink: sink)
+        n.setAway(on: settings.bool(forKey: "fromAnywhere"))
+        return n
     }
 }
 

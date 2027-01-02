@@ -85,6 +85,7 @@ class GalleryActivity : ComponentActivity() {
         return when (what) {
             "first" -> s.copy(peers = listOf(tablet.copy(status = PeerStatus.NEARBY)))
             "quiet", "plain" -> s
+            "away" -> s.copy(peers = listOf(desk.copy(outside = true)), fromAnywhere = true)
             "one" -> s.copy(there = mapOf("d" to WunooState.Remote(listOf(film), at)))
             "send" -> s.copy(peers = listOf(desk, tablet, phone, away), sending = Parcel.Screen)
             "find" -> {
@@ -111,7 +112,7 @@ class GalleryActivity : ComponentActivity() {
 
     private fun peer(id: String, name: String, kind: DeviceKind, battery: Int?) = Peer(
         id = id, name = name, kind = kind, os = "", status = PeerStatus.CONNECTED, battery = battery?.toUByte(),
-        charging = false, signal = null, camera = true, microphone = true, along = true, bluetooth = false,
+        charging = false, signal = null, camera = true, microphone = true, along = true, bluetooth = false, outside = false,
     )
 
     private fun player(id: String, app: String, title: String, artist: String, art: ByteArray) = Player(

@@ -19,7 +19,7 @@ export struct Ability { id: string, title: string, sign: string, on: bool, sure:
 /* A program of this computer. `on` if other devices may start it. `detail` is the command, if it is one. */
 export struct ProgramRow { id: string, title: string, detail: string, picture: image, on: bool }
 /* `hears`: programs here use its microphone. `side`: where it lies beside this screen, "left", "right", "above" or "below", if the pointer goes over to it. */
-export struct Device { id: string, name: string, kind: string, online: bool, status: string, bars: int, network: string, has-media: bool, media: Media, volume: int, camera: bool, microphone: bool, hears: bool, bluetooth: bool, abilities: [Ability], side: string, monitor: bool, free: int }
+export struct Device { id: string, name: string, kind: string, online: bool, status: string, bars: int, network: string, has-media: bool, media: Media, volume: int, camera: bool, microphone: bool, hears: bool, bluetooth: bool, outside: bool, abilities: [Ability], side: string, monitor: bool, free: int }
 /* `name` is for asking, with the folders above it. `on` if it was looked for on all devices, and `lends` if it can be opened there. */
 // A camera of this computer.
 // A device that could play along, and whether it does.
@@ -192,6 +192,9 @@ export global Api {
     in property <bool> sync-clipboard;
     in property <bool> show-notifications;
     in property <bool> tell-news;
+    in property <bool> from-anywhere;
+    // Whether the router lets them in: looking, open, no-router, shared, refused.
+    in property <string> door;
     in property <bool> pause-on-call;
     in property <bool> low-batteries;
     in property <bool> microphones;
@@ -345,6 +348,7 @@ export global Api {
     callback toggle-clipboard();
     callback toggle-notifications();
     callback toggle-tell-news();
+    callback toggle-from-anywhere();
     callback toggle-pause-on-call();
     callback toggle-low-batteries();
     callback toggle-microphones();
@@ -684,12 +688,13 @@ component Cover inherits Rectangle {
 }
 
 // How a device is doing: its battery, how well it hears its mobile network, and whether it is only
-// there by Bluetooth. Or a word instead.
+// there by Bluetooth, or through the internet. Or a word instead.
 component Doing inherits HorizontalLayout {
     in property <string> status;
     in property <int> bars: -1;
     in property <string> network;
     in property <bool> bluetooth;
+    in property <bool> outside;
     in property <string> word;
     in property <color> ink;
     alignment: start;
@@ -711,6 +716,11 @@ component Doing inherits HorizontalLayout {
         spacing: 2px;
         VerticalLayout { alignment: center; Icon { source: @image-url("icons/bluetooth.svg"); tint: root.ink; width: 13px; height: 13px; } }
         Txt { text: "Bluetooth"; color: root.ink; font-size: Theme.small; font-weight: 500; }
+    }
+    if root.word == "" && root.outside: HorizontalLayout {
+        spacing: 4px;
+        VerticalLayout { alignment: center; Icon { source: @image-url("icons/globe.svg"); tint: root.ink; width: 12px; height: 12px; } }
+        Txt { text: @tr("Away"); color: root.ink; font-size: Theme.small; font-weight: 500; }
     }
 }
 
@@ -759,10 +769,10 @@ component Tile inherits Card {
                 alignment: center;
                 horizontal-stretch: 1;
                 called := Txt { text: d.name; color: root.ink; font-size: 17px; font-weight: 700; }
-                if d.status != "" || d.bars >= 0 || d.bluetooth: Doing { status: d.status; bars: d.bars; network: d.network; bluetooth: d.bluetooth; word: root.word; ink: root.ink; }
+                if d.status != "" || d.bars >= 0 || d.bluetooth || d.outside: Doing { status: d.status; bars: d.bars; network: d.network; bluetooth: d.bluetooth; outside: d.outside; word: root.word; ink: root.ink; }
             }
             // Below, the name would have to make room for it first.
-            if d.status == "" && d.bars < 0 && !d.bluetooth && root.word != "": Txt { text: root.word; color: root.ink; font-size: Theme.small; font-weight: 500; horizontal-stretch: 0; }
+            if d.status == "" && d.bars < 0 && !d.bluetooth && !d.outside && root.word != "": Txt { text: root.word; color: root.ink; font-size: Theme.small; font-weight: 500; horizontal-stretch: 0; }
             if d.online && !root.folds: RoundBtn { icon: @image-url("icons/see.svg"); label: @tr("See the screen of {}", d.name); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("See its screen") : ""; } clicked => { Api.see-screen(d.id); } }
             if !(root.folds && d.online): RoundBtn { icon: @image-url("icons/up.svg"); label: @tr("Send files to {}", d.name); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("Send files") : ""; } clicked => { Api.pick-files(d.id); } }
             if d.online: MoreBtn { d: d; all: root.folds; ink: root.ink; changed meant => { root.hint = self.meant ? @tr("More") : ""; } }
@@ -1097,6 +1107,7 @@ component Slab inherits Card {
     in property <int> bars: -1;
     in property <string> network;
     in property <bool> bluetooth;
+    in property <bool> outside;
     in property <Media> media;
     in property <Clock> clock;
     in property <string> empty-title;
@@ -1147,10 +1158,10 @@ component Slab inherits Card {
                 alignment: center;
                 horizontal-stretch: 1;
                 called := Txt { text: root.device; color: root.ink; font-size: Theme.title; font-weight: 700; }
-                if root.status != "" || root.bars >= 0 || root.bluetooth: Doing { status: root.status; bars: root.bars; network: root.network; bluetooth: root.bluetooth; word: root.word; ink: root.ink; }
+                if root.status != "" || root.bars >= 0 || root.bluetooth || root.outside: Doing { status: root.status; bars: root.bars; network: root.network; bluetooth: root.bluetooth; outside: root.outside; word: root.word; ink: root.ink; }
             }
             // Below, the name would have to make room for it first.
-            if root.status == "" && root.bars < 0 && !root.bluetooth && root.word != "": Txt { text: root.word; color: root.ink; font-weight: 500; horizontal-stretch: 0; }
+            if root.status == "" && root.bars < 0 && !root.bluetooth && !root.outside && root.word != "": Txt { text: root.word; color: root.ink; font-weight: 500; horizontal-stretch: 0; }
             if root.remote && root.online && !root.folds && root.has > 0: RoundBtn { icon: @image-url("icons/see.svg"); label: @tr("See the screen of {}", root.device); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("See its screen") : ""; } clicked => { Api.see-screen(root.id); } }
             if root.remote && !(root.folds && root.online) && !(root.online && root.has == 0): RoundBtn { icon: @image-url("icons/up.svg"); label: @tr("Send files to {}", root.device); ink: root.ink; changed meant => { root.hint = self.meant ? @tr("Send files") : ""; } clicked => { Api.pick-files(root.id); } }
             if root.remote && root.online: MoreBtn { d: Api.device; all: root.folds && root.has > 0; ink: root.ink; changed meant => { root.hint = self.meant ? @tr("More") : ""; } }
@@ -1606,6 +1617,7 @@ component ThereSlab inherits Slab {
     bars: Api.device.bars;
     network: Api.device.network;
     bluetooth: Api.device.bluetooth;
+    outside: Api.device.outside;
     filled: Api.device.online && Api.device.has-media;
     media: Api.device.media;
     clock: Api.device-clock;
@@ -2900,7 +2912,7 @@ component DevicesPage inherits Rectangle {
                     alignment: center;
                     horizontal-stretch: 1;
                     Txt { text: d.name; font-weight: 700; font-size: 17px; }
-                    Doing { status: d.status == "" ? @tr("Connected") : d.status; bars: d.bars; network: d.network; bluetooth: d.bluetooth; ink: Theme.muted; }
+                    Doing { status: d.status == "" ? @tr("Connected") : d.status; bars: d.bars; network: d.network; bluetooth: d.bluetooth; outside: d.outside; ink: Theme.muted; }
                 }
                 // A bell is understood without words.
                 if d.online: VerticalLayout { alignment: center; Btn { text: Room.narrow ? "" : @tr("Ring"); says: @tr("Ring {}", d.name); icon: @image-url("icons/bell.svg"); clicked => { Api.ring(d.id); } } }
@@ -3488,6 +3500,17 @@ component SettingsPage inherits Rectangle {
                     VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/close.svg"); label: @tr("Do not let them start {}", p.title); ink: Theme.ink; clicked => { Api.no-longer-start(p.id); } } }
                 }
                 Rectangle { height: 10px; }
+                Toggle {
+                    label: @tr("Reach this computer from anywhere");
+                    hint: Api.door == "open" ? @tr("Open. Your devices know the way once they have been connected here. Switch it on there, too.")
+                        : Api.door == "looking" ? @tr("Asking your router for a way in…")
+                        : Api.door == "no-router" ? @tr("No way in: your router does not let programs ask for one. In its settings that is called UPnP.")
+                        : Api.door == "shared" ? @tr("No way in: your internet provider gives one address to many homes, and nothing from outside gets through.")
+                        : Api.door == "refused" ? @tr("No way in: your router has refused. In its settings look for UPnP.")
+                        : @tr("Your paired devices get here when they are not at home, too. Without an account, and without anyone in between.");
+                    on: Api.from-anywhere;
+                    toggled => { Api.toggle-from-anywhere(); }
+                }
                 Toggle { label: @tr("Unlock with a phone"); hint: @tr("It asks for your finger or your code first. Your devices can always lock this computer."); on: Api.unlock-by-phone; toggled => { Api.toggle-unlock-by-phone(); } }
                 for c in Api.carried: Toggle { label: @tr("Lock when I leave with {}", c.name); hint: @tr("About a minute after its Bluetooth is out of reach and nobody touches anything. You are told first."); on: c.on; toggled => { Api.lock-without(c.id, !c.on); } }
             }

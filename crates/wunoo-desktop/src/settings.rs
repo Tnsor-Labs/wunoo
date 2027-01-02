@@ -43,6 +43,8 @@ pub struct Settings {
     pub cover_colors: bool,
     /// How large everything in the windows is, in percent.
     pub size: u16,
+    /// Paired devices find this computer from wherever they are, through the internet.
+    pub from_anywhere: bool,
     /// Somebody was asked whether the Wi-Fi radio should stay awake, and does not mind if it sleeps.
     pub wifi_sleeps: bool,
     /// Your other devices may look through it and take files. Nothing unless chosen.
@@ -94,6 +96,7 @@ impl Default for Settings {
             hear_screens: false,
             cover_colors: true,
             size: 100,
+            from_anywhere: false,
             wifi_sleeps: false,
             shared_folder: None,
             shared_changes: false,

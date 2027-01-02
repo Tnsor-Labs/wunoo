@@ -199,6 +199,7 @@ pub enum Action {
     Tell { text: String },
     ToggleWifiAwake,
     ToggleTellNews,
+    ToggleFromAnywhere,
     ToggleUnlockByPhone,
     /// Once somebody has left with that phone.
     LockWithout { phone: String, on: bool },
@@ -572,6 +573,7 @@ pub fn run(headless: bool, hidden: bool) -> Result<()> {
         },
         Arc::new(Sink(tx.clone(), hands.clone())),
     )?;
+    node.set_away(settings.from_anywhere);
 
     let window = if headless { None } else { Some(ui::Window::new(tx.clone())?) };
     let app = App {
@@ -1581,6 +1583,8 @@ impl App {
                 self.ask_camera();
                 self.look_at_microphones();
             }
+            // It is read where it is shown.
+            Event::Door { .. } => {}
             Event::Joined { name, through, .. } => self.toast(say!("{} joined your devices, through {}", name, through)),
             Event::Connected { peer } => {
                 // It may be another network than before.
@@ -3202,6 +3206,10 @@ impl App {
                 self.toggle(|s| &mut s.tell_news);
                 self.listen_for_news();
             }
+            Action::ToggleFromAnywhere => {
+                self.toggle(|s| &mut s.from_anywhere);
+                self.node.set_away(self.settings.from_anywhere);
+            }
             Action::ToggleUnlockByPhone => self.toggle(|s| &mut s.unlock_by_phone),
             Action::LockWithout { phone, on } => self.lock_without(phone, on),
             Action::LetStart(s) => {
@@ -3488,6 +3496,7 @@ impl App {
             microphone: self.microphone_of(&p.id).0,
             hears: self.microphone_of(&p.id).1,
             bluetooth: p.bluetooth,
+            outside: p.outside,
             volume: self.volumes.get(&p.id).copied(),
             abilities: self.abilities.get(&p.id).cloned().unwrap_or_default(),
             side: self.settings.beside.get(&p.id).copied(),
@@ -3622,6 +3631,8 @@ impl App {
                 cover_colors: self.settings.cover_colors,
                 size: self.settings.size,
                 wifi_awake: self.radio.awake,
+                from_anywhere: self.settings.from_anywhere,
+                door: self.node.door(),
                 shared_folder: self.settings.shared_folder.as_ref().map(|d| d.display().to_string()),
                 shared_changes: self.settings.shared_changes,
                 may: self.reaching.may,
@@ -3890,7 +3901,7 @@ mod tests {
     use super::*;
 
     fn peer(name: &str, kind: DeviceKind, status: PeerStatus) -> Peer {
-        Peer { id: format!("id-{name}"), name: name.into(), kind, os: String::new(), status, battery: None, charging: false, signal: None, camera: false, along: false, microphone: false, bluetooth: false }
+        Peer { id: format!("id-{name}"), name: name.into(), kind, os: String::new(), status, battery: None, charging: false, signal: None, camera: false, along: false, microphone: false, bluetooth: false, outside: false }
     }
 
     fn home() -> Vec<Peer> {

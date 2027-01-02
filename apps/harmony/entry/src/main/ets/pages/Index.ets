@@ -49,7 +49,8 @@ function about(d: Peer): string {
   if (d.status !== 'connected') {
     return say("Out of reach");
   }
-  return d.battery === null ? say("Connected") : `${d.battery} %`;
+  const how = d.battery === null ? say("Connected") : `${d.battery} %`;
+  return d.outside ? `${how}, ${say("Through the internet").toLowerCase()}` : how;
 }
 
 /** Another device, and what it plays. */
@@ -321,7 +322,7 @@ struct NowPage {
       }, (c: Call) => `${c.peer} ${c.who} ${c.rings}`)
       ForEach(this.w.paired, (d: Peer) => {
         DeviceCard({ device: d })
-      }, (d: Peer) => `${d.id} ${d.status} ${d.name} ${d.battery}`)
+      }, (d: Peer) => `${d.id} ${d.status} ${d.name} ${d.battery} ${d.outside}`)
     }
   }
 
@@ -945,7 +946,7 @@ struct DevicesPage {
             }
             .alignItems(HorizontalAlign.End)
             .width('100%')
-          }, (d: Peer) => d.id + d.name + d.status)
+          }, (d: Peer) => d.id + d.name + d.status + d.outside)
         }
         this.part(say("This device"))
         TextInput({ text: this.w.name }).fontFamily(FONT).height(this.w.large ? 64 : 52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
@@ -955,6 +956,17 @@ struct DevicesPage {
           Text(say("What is copied elsewhere can be pasted here")).plain().layoutWeight(1)
           Toggle({ type: ToggleType.Switch, isOn: this.w.pastes }).selectedColor($r('app.color.here')).accessibilityText(say("What is copied elsewhere can be pasted here"))
             .onChange((on: boolean) => this.w.setPastes(on))
+        }
+        .width('100%')
+        Row() {
+          Column() {
+            Text(say("Reach them from anywhere")).plain()
+            Text(say("Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery.")).small()
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.w.anywhere }).selectedColor($r('app.color.here')).accessibilityText(say("Reach them from anywhere"))
+            .onChange((on: boolean) => this.w.setAnywhere(on))
         }
         .width('100%')
         Row() {

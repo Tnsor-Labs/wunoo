@@ -137,6 +137,8 @@ data class WunooState(
     val lends: Map<String, Boolean> = emptyMap(),
     /** The other devices may change the files on this phone. */
     val letsChange: Boolean = false,
+    /** Goes on through the internet where the other devices are not near. */
+    val fromAnywhere: Boolean = false,
     /** Who this phone is on a call with, and the computer that has its sound, if any. */
     val call: String? = null,
     val callSound: String? = null,
@@ -319,6 +321,7 @@ object Wunoo {
                 showNews = prefs.getBoolean("news", false),
                 coverColors = prefs.getBoolean("coverColors", true),
                 letsChange = prefs.getBoolean("letsChange", false),
+                fromAnywhere = prefs.getBoolean("fromAnywhere", false),
             )
         }
         start()
@@ -364,6 +367,7 @@ object Wunoo {
                 return@launch
             }
             node = n
+            n.setAway(_state.value.fromAnywhere)
             knownAt = SystemClock.elapsedRealtime()
             _state.update { it.copy(peers = n.peers(), known = true) }
             share()
@@ -838,6 +842,13 @@ object Wunoo {
         if (Folders.allowed()) node?.shareFolder(Folders.root, Folders, _state.value.letsChange) else node?.shareNothing()
     }
 
+    /** Goes on through the internet where the other devices are not near, if one of them has a way in. */
+    fun setFromAnywhere(on: Boolean) {
+        prefs.edit().putBoolean("fromAnywhere", on).apply()
+        _state.update { it.copy(fromAnywhere = on) }
+        node?.setAway(on)
+    }
+
     fun setLetsChange(on: Boolean) {
         prefs.edit().putBoolean("letsChange", on).apply()
         _state.update { it.copy(letsChange = on) }
@@ -979,6 +990,8 @@ object Wunoo {
                 LinkService.update(context)
                 ShareTargets.update(context, _state.value)
             }
+            // Only a computer has a way in.
+            is Event.Door -> {}
             is Event.Joined -> toast(say("{} joined your devices, through {}", e.name, e.through))
             is Event.Connected -> {
                 connected.tryEmit(e.peer)

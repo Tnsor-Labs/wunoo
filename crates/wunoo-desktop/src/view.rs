@@ -105,6 +105,8 @@ pub struct Device {
     pub hears: bool,
     /// It is there, but only by Bluetooth.
     pub bluetooth: bool,
+    /// It is somewhere else, and there through the internet.
+    pub outside: bool,
     /// What it plays.
     pub media: Option<Media>,
     /// How loud it is, of 100.
@@ -466,6 +468,9 @@ pub struct SettingsView {
     pub size: u16,
     /// Whether the Wi-Fi radio stays awake, if there is one.
     pub wifi_awake: Option<bool>,
+    pub from_anywhere: bool,
+    /// Whether there is a way in for it.
+    pub door: wunoo_core::Door,
     pub shared_folder: Option<String>,
     pub shared_changes: bool,
     /// Whether the desktop lets the pointer leave this screen.

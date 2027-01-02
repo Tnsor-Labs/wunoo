@@ -47,7 +47,7 @@ fn peer(p: &Peer) -> Value {
     };
     json!({
         "id": p.id, "name": p.name, "kind": p.kind, "os": p.os, "status": status, "battery": p.battery,
-        "charging": p.charging, "camera": p.camera, "microphone": p.microphone, "bluetooth": p.bluetooth,
+        "charging": p.charging, "camera": p.camera, "microphone": p.microphone, "bluetooth": p.bluetooth, "outside": p.outside,
     })
 }
 
@@ -82,6 +82,7 @@ fn told(e: &Event) -> Result<String> {
         Event::Disconnected { peer } => json!({ "e": "disconnected", "peer": peer }),
         Event::PairCode { peer, name, code } => json!({ "e": "pair_code", "peer": peer, "name": name, "code": code }),
         Event::PairFinished { peer, name, ok, reason } => json!({ "e": "pair_finished", "peer": peer, "name": name, "ok": ok, "reason": reason }),
+        Event::Door { door } => json!({ "e": "door", "door": door }),
         Event::Joined { peer, name, through } => json!({ "e": "joined", "peer": peer, "name": name, "through": through }),
         Event::Transfer { update } => transfer(update),
     })
@@ -175,6 +176,8 @@ enum Ask {
     Open { item: Handoff },
     /// Another network, or the app is in front again.
     Awake,
+    /// Whether it goes on through the internet where the others are not near.
+    Away { on: bool },
     /// The screen of that device, or what its camera sees. `width` and `height` are the dots of this
     /// display. Answers whether it could be asked. What comes of it is told as `sight`.
     Look { peer: String, id: String, camera: bool, width: u32, height: u32 },
@@ -221,6 +224,7 @@ pub fn ask(core: &Core, what: &str) -> Result<String> {
         Ask::Cancel { id } => json!(node.cancel_transfer(id)),
         Ask::SetName { name } => json!(node.set_name(name)),
         Ask::Open { item } => json!(is_safe_to_open(&item.url).then(|| link_at_position(&item))),
+        Ask::Away { on } => json!(node.set_away(on)),
         Ask::Awake => {
             node.network_changed();
             json!(node.reconnect())

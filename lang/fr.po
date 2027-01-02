@@ -59,6 +59,9 @@ msgstr "Retirer"
 msgid "Volume of {}"
 msgstr "Volume de {}"
 
+msgid "Away"
+msgstr "Absent"
+
 msgid "Opening it there"
 msgstr "Ouverture là-bas"
 
@@ -916,6 +919,27 @@ msgstr "Ajouter"
 
 msgid "Do not let them start {}"
 msgstr "Ne pas les laisser lancer {}"
+
+msgid "Reach this computer from anywhere"
+msgstr "Accéder à cet ordinateur de partout"
+
+msgid "Open. Your devices know the way once they have been connected here. Switch it on there, too."
+msgstr "Ouvert. Vos appareils connaissent le chemin dès qu’ils ont été connectés ici une fois. Activez-le là-bas aussi."
+
+msgid "Asking your router for a way in…"
+msgstr "Demande d’un accès à votre routeur…"
+
+msgid "No way in: your router does not let programs ask for one. In its settings that is called UPnP."
+msgstr "Pas d’accès : votre routeur ne laisse pas les programmes en demander un. Dans ses réglages, cela s’appelle UPnP."
+
+msgid "No way in: your internet provider gives one address to many homes, and nothing from outside gets through."
+msgstr "Pas d’accès : votre fournisseur d’accès donne une même adresse à de nombreux foyers, et rien ne passe de l’extérieur."
+
+msgid "No way in: your router has refused. In its settings look for UPnP."
+msgstr "Pas d’accès : votre routeur a refusé. Cherchez UPnP dans ses réglages."
+
+msgid "Your paired devices get here when they are not at home, too. Without an account, and without anyone in between."
+msgstr "Vos appareils associés arrivent ici même quand ils ne sont pas à la maison. Sans compte, et sans personne entre les deux."
 
 msgid "Unlock with a phone"
 msgstr "Déverrouiller avec un téléphone"
@@ -3201,6 +3225,9 @@ msgstr "Rien en lecture"
 msgid "By Bluetooth"
 msgstr "Par Bluetooth"
 
+msgid "Through the internet"
+msgstr "Par internet"
+
 msgid "Its camera"
 msgstr "Sa caméra"
 
@@ -3305,6 +3332,12 @@ msgstr "Proches sans Wi-Fi"
 msgid "Goes on by Bluetooth where this {} shares no network with another device. The two have to be paired by Bluetooth, too."
 msgstr "Continue par Bluetooth là où cet appareil n’a aucun réseau commun avec un autre. Les deux doivent aussi être associés par Bluetooth."
 
+msgid "Reach them from anywhere"
+msgstr "Y accéder de partout"
+
+msgid "Goes on through the internet when you are not at home, if a computer there has the same switch on. Uses mobile data, and a little more of the battery."
+msgstr "Continue par internet quand vous n’êtes pas à la maison, si un ordinateur y a activé la même option. Utilise les données mobiles et un peu plus de batterie."
+
 msgid "Stay connected"
 msgstr "Rester connecté"
 
@@ -3385,6 +3418,9 @@ msgstr "Nom"
 
 msgid "Connected by Bluetooth"
 msgstr "Connecté par Bluetooth"
+
+msgid "Connected through the internet"
+msgstr "Connecté par internet"
 
 #: apps/android/app/src/main/java/app/wunoo/ui/Touchpad.kt
 msgid "No computer yet"

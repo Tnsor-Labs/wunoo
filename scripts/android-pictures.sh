@@ -62,6 +62,7 @@ for size in "phone 1080x2400 420 1.0" "small 720x1280 320 1.3" "large 720x1600 3
     [ "$1" != phone ] || ( CARRY="158 635 700 1124"; take phone-carried several 0 no )
     take "$1-one" one 0 no
     take "$1-plain" plain 0 no
+    take "$1-away" away 0 no
     take "$1-first" first 0 no
     take "$1-code" first 1 no
     take "$1-give" give 0 no

@@ -47,6 +47,13 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends pipewire pipewire-bin pipewire-pulse wireplumber dbus
       - run: scripts/sound-try.sh "$(cargo test --locked --no-run -p wunoo-desktop --bin wunoo 2>&1 | sed -n 's/.*(\(target.*\))/\1/p')"
         timeout-minutes: 3
+      # Out of the house with the phone and back, in a small internet of its own, past a real router program.
+      - run: |
+          sudo ln -sf /dev/null /etc/systemd/system/miniupnpd.service
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends miniupnpd miniupnpd-iptables iptables
+          cargo build --locked -p wunoo-core --example away
+          for how in upnp pcp; do sudo scripts/away-try.sh target/debug/examples/away $how; done
+        timeout-minutes: 8
 
   deb:
     name: Linux, package

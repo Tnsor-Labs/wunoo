@@ -55,6 +55,8 @@ fn it_pairs_talks_and_sends() {
     let peers = a.hear("who is there", |v| v["e"] == "peers" && v["peers"][0]["status"] == "connected");
     assert_eq!((&peers["peers"][0]["name"], &peers["peers"][0]["kind"]), (&json!("Laptop"), &json!("phone")));
     assert_eq!((paired(&a), a.ask(json!({ "do": "peers" }))[0]["name"].clone()), (1, json!("Laptop")));
+    // A phone only goes to where others have a way in, and has none itself.
+    assert_eq!((a.ask(json!({ "do": "away", "on": true })), a.node.door()), (json!(null), wunoo_core::Door::Off));
 
     // A picture is one text, and what the app says comes back the same.
     let news = wunoo_core::Msg::NotificationPosted {

@@ -10,10 +10,12 @@ mod change;
 pub mod colours;
 mod copied;
 pub mod discovery;
+mod door;
 mod far;
 #[cfg(feature = "ffi")]
 mod ffi;
 mod flow;
+mod gate;
 pub mod give;
 pub mod folders;
 pub mod handoff;
@@ -34,6 +36,7 @@ pub mod words;
 
 pub use change::{COPIES, FarWriter};
 pub use copied::copied_place;
+pub use door::{Door, Shut};
 pub use far::{FarFile, Keeper, Seen, Unread, Why, mark};
 pub use pictures::MOST_COPIED;
 pub use node::{Event, EventSink, FileSource, Node, NodeConfig, Peer, PeerStatus, Signal};

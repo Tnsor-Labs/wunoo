@@ -19,7 +19,7 @@ use slint::{
     },
 };
 use tokio::sync::mpsc::UnboundedSender;
-use wunoo_core::{Hand, MediaAction, MouseButton, Viewer, screen::hand, words, say};
+use wunoo_core::{Door, Hand, MediaAction, MouseButton, Shut, Viewer, screen::hand, words, say};
 
 use crate::{
     app::{Action, Input}, kept::Still, popup::Popup, settings::{Settings, Start, data_dir}, side::Side,
@@ -1056,6 +1056,7 @@ fn wire(win: &MainWindow, tx: UnboundedSender<Input>) {
     on!(on_pick_download_dir, || Action::PickDownloadDir);
     on!(on_toggle_clipboard, || Action::ToggleClipboard);
     on!(on_toggle_notifications, || Action::ToggleNotifications);
+    on!(on_toggle_from_anywhere, || Action::ToggleFromAnywhere);
     on!(on_toggle_tell_news, || Action::ToggleTellNews);
     on!(on_toggle_pause_on_call, || Action::TogglePauseOnCall);
     on!(on_toggle_low_batteries, || Action::ToggleLowBatteries);
@@ -1636,6 +1637,7 @@ impl Screen {
             microphone: d.microphone,
             hears: d.hears,
             bluetooth: d.bluetooth,
+            outside: d.outside,
             abilities: self.abilities(d),
             side: d.side.map_or("", Side::name).into(),
             monitor: d.monitor,
@@ -2048,6 +2050,15 @@ impl Screen {
         api.set_low_batteries(s.low_batteries);
         api.set_microphones(s.microphones);
         api.set_take_drags(s.take_drags);
+        api.set_from_anywhere(s.from_anywhere);
+        api.set_door(match &s.door {
+            Door::Off => "",
+            Door::Looking => "looking",
+            Door::Open { .. } => "open",
+            Door::Shut { why: Shut::NoRouter } => "no-router",
+            Door::Shut { why: Shut::Shared } => "shared",
+            Door::Shut { why: Shut::Refused } => "refused",
+        }.into());
         api.set_has_wifi(s.wifi_awake.is_some());
         api.set_wifi_awake(s.wifi_awake == Some(true));
         if let Some(tx) = self.tx.as_ref().filter(|_| api.get_can_take()) {
