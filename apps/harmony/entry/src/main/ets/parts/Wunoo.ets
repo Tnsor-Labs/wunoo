@@ -80,6 +80,8 @@ function wordsOf(e: Error): string {
 @ObservedV2
 export class Wunoo {
   @Trace peers: Peer[] = [];
+  /** Which devices there are. Until then nobody is told that there are none. */
+  @Trace known: boolean = false;
   /** What plays on the others, by device. */
   @Trace plays: Map<string, Player[]> = new Map();
   @Trace transfers: Told[] = [];
@@ -130,6 +132,11 @@ export class Wunoo {
 
   get paired(): Peer[] {
     return this.peers.filter(p => p.status !== 'nearby');
+  }
+
+  /** No other device is paired yet. */
+  get alone(): boolean {
+    return this.known && this.paired.length === 0;
   }
 
   get nearby(): Peer[] {
@@ -184,6 +191,9 @@ export class Wunoo {
     try {
       core.start(JSON.stringify(c), (said: string) => this.hear(JSON.parse(said) as Told));
       this.runs = true;
+      const all: Ask = { do: 'peers' };
+      this.peers = JSON.parse(core.ask(JSON.stringify(all))) as Peer[];
+      this.known = true;
     } catch (e) {
       this.tell(say("Wunoo could not start: {}", wordsOf(e as Error)));
       return;

@@ -267,8 +267,6 @@ struct CallCard {
 struct NowPage {
   @Local w: Wunoo = wunoo;
   @Param wide: boolean = false;
-  @Event adds: () => void = () => {
-  };
 
   @Builder
   own() {
@@ -279,7 +277,7 @@ struct NowPage {
       }
       .width('100%')
 
-      Text(this.w.paired.length === 0 ? say("Add your phone, your computer or a tablet, and they are one.") : say("What plays on your other devices can go on here."))
+      Text(say("What plays on your other devices can go on here."))
         .plain().fontColor($r('app.color.on_here'))
       if (this.w.along !== null) {
         Row({ space: 12 }) {
@@ -288,28 +286,24 @@ struct NowPage {
         }
         .width('100%')
       }
-      if (this.w.paired.length === 0) {
-        Pill({ text: say("Add a device"), fill: $r('app.color.on_here'), ink: $r('app.color.here'), wide: true, does: () => this.adds() })
-      } else {
-        // The system asks nobody if somebody presses this one.
-        Row({ space: 8 }) {
-          PasteButton({ text: PasteDescription.PASTE, buttonType: ButtonType.Capsule })
-            .fontColor($r('app.color.here')).backgroundColor($r('app.color.on_here'))
-            // If its word were cut, the system would no longer let it paste.
-            .padding({ left: 20, right: 20, top: 14, bottom: 14 })
-            .onClick(async (_: ClickEvent, result: PasteButtonOnClickResult) => {
-              if (result !== PasteButtonOnClickResult.SUCCESS) {
-                return;
-              }
-              const text = (await pasteboard.getSystemPasteboard().getData()).getPrimaryText();
-              if (text === undefined || text === '') {
-                return;
-              }
-              for (const p of this.w.online) {
-                this.w.give(text, p);
-              }
-            })
-        }
+      // The system asks nobody if somebody presses this one.
+      Row({ space: 8 }) {
+        PasteButton({ text: PasteDescription.PASTE, buttonType: ButtonType.Capsule })
+          .fontColor($r('app.color.here')).backgroundColor($r('app.color.on_here'))
+          // If its word were cut, the system would no longer let it paste.
+          .padding({ left: 20, right: 20, top: 14, bottom: 14 })
+          .onClick(async (_: ClickEvent, result: PasteButtonOnClickResult) => {
+            if (result !== PasteButtonOnClickResult.SUCCESS) {
+              return;
+            }
+            const text = (await pasteboard.getSystemPasteboard().getData()).getPrimaryText();
+            if (text === undefined || text === '') {
+              return;
+            }
+            for (const p of this.w.online) {
+              this.w.give(text, p);
+            }
+          })
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -829,7 +823,10 @@ struct FilesPage {
 @ComponentV2
 struct DevicesPage {
   @Local w: Wunoo = wunoo;
+  /** There is no other device yet, and maybe nobody knows what this is. */
+  @Param first: boolean = false;
   @Local typed: string = '';
+  @Local types: boolean = false;
   /** The one that is asked about once more before it is removed. */
   @Local sure: string = '';
 
@@ -840,7 +837,7 @@ struct DevicesPage {
 
   @Builder
   joins(d: Peer) {
-    Pill({ text: say("Pair"), fill: $r('app.color.here'), ink: $r('app.color.on_here'), can: !this.w.pairs, does: () => this.w.pair(d) })
+    Pill({ text: say("Pair"), fill: $r('app.color.on_there'), ink: $r('app.color.there'), can: !this.w.pairs, does: () => this.w.pair(d) })
   }
 
   @Builder
@@ -857,17 +854,28 @@ struct DevicesPage {
   build() {
     Scroll() {
       Column({ space: 12 }) {
-        Text(say("Add a device")).big()
+        if (this.first) {
+          Text(say("All your devices, together as one")).fontFamily(FONT).fontSize(30).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+            .margin({ top: 12 })
+          // With very large letters the first thing to do would be far below.
+          if (!this.w.large && this.w.link === '') {
+            Text(say("Go on with a video, answer a message, take a call or send a file on whichever of them is in front of you. They talk to each other directly, without a cloud."))
+              .plain().fontColor(quiet())
+          }
+        } else {
+          Text(say("Add a device")).big()
+        }
         if (this.w.wrong !== '') {
           Text(this.w.wrong).plain().fontColor($r('app.color.danger'))
         }
+        // The quickest way, so it comes before the code. The others are yellow, here as everywhere.
         if (this.w.nearby.length > 0) {
           this.part(say("On this network"))
           ForEach(this.w.nearby, (d: Peer) => {
             Column({ space: 8 }) {
               Row({ space: 12 }) {
-                Image(kindIcon(d.kind)).width(24).height(24).fillColor($r('app.color.ink'))
-                Text(d.name).plain().layoutWeight(1)
+                Image(kindIcon(d.kind)).width(24).height(24).fillColor($r('app.color.on_there'))
+                Text(d.name).plain().fontWeight(FontWeight.Medium).fontColor($r('app.color.on_there')).layoutWeight(1)
                 if (!this.w.large) {
                   this.joins(d)
                 }
@@ -880,25 +888,36 @@ struct DevicesPage {
             }
             .alignItems(HorizontalAlign.End)
             .width('100%')
+            .padding({ left: 18, top: 10, right: 10, bottom: 10 })
+            .border(rim(24, $r('app.color.on_there')))
+            .backgroundColor($r('app.color.there'))
           }, (d: Peer) => d.id + d.name)
         }
-        Text(say("Pairing with another computer? Enter its address or paste its link.")).plain().fontColor(quiet())
-        TextInput({ text: $$this.typed, placeholder: '192.168.1.20, wunoo://…' })
-          .fontFamily(FONT).height(this.w.large ? 64 : 52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
-          .onSubmit(() => this.w.pairWith(this.typed))
-        Pill({ text: say("Connect"), can: this.typed.trim() !== '', wide: true, does: () => this.w.pairWith(this.typed) })
-        if (this.w.link === '') {
-          Pill({ text: say("Show a code for another phone"), wide: true, does: () => this.w.makeLink() })
-        } else {
-          Column({ space: 12 }) {
-            QRCode(this.w.link).width(240).height(240).color('#101326').backgroundColor(Color.White)
-            Text(say("Open Wunoo on the phone and point it at this code. It joins all the devices you already have.")).plain().textAlign(TextAlign.Center)
-            Pill({ text: say("Done"), does: () => this.w.closeLink() })
+        Column({ space: 12 }) {
+          if (this.w.link === '') {
+            Text(say("Open Wunoo on the other device, and it appears here. Or let a phone scan a code.")).plain().fontColor($r('app.color.on_here'))
+            Pill({ text: say("Show my code"), fill: $r('app.color.on_here'), ink: $r('app.color.here'), wide: true, can: !this.w.pairs, does: () => this.w.makeLink() })
+          } else {
+            QRCode(this.w.link).width(240).height(240).color('#101326').backgroundColor(Color.White).padding(16).borderRadius(20)
+            Text(say("Open Wunoo on the other device, choose “Scan the code” and point it at this one. It joins all the devices you already have."))
+              .plain().fontColor($r('app.color.on_here'))
+            Pill({ text: say("Done"), fill: $r('app.color.on_here'), ink: $r('app.color.here'), does: () => this.w.closeLink() })
           }
-          .width('100%')
-          .padding(20)
-          .border(rim(28))
-          .backgroundColor($r('app.color.surface'))
+        }
+        .width('100%')
+        .padding(18)
+        .border(rim(28, $r('app.color.on_here')))
+        .backgroundColor($r('app.color.here'))
+        if (this.types) {
+          Text(say("Pairing with another computer? Enter its address or paste its link.")).plain().fontColor(quiet())
+          TextInput({ text: $$this.typed, placeholder: '192.168.1.20, wunoo://…' })
+            .fontFamily(FONT).height(this.w.large ? 64 : 52).backgroundColor($r('app.color.surface')).fontColor($r('app.color.ink'))
+            .onSubmit(() => this.w.pairWith(this.typed))
+          Pill({ text: say("Connect"), can: this.typed.trim() !== '', wide: true, does: () => this.w.pairWith(this.typed) })
+        } else {
+          Pill({ text: say("Enter an address"), does: () => {
+            this.types = true;
+          } })
         }
         if (this.w.paired.length > 0) {
           this.part(say("Your devices"))
@@ -967,7 +986,6 @@ struct Index {
   @Local w: Wunoo = wunoo;
   @Local page: number = 0;
   @Local wide: boolean = false;
-  private tabs: TabsController = new TabsController();
 
   aboutToAppear(): void {
     this.getUIContext().getFont().registerFont({ familyName: FONT, familySrc: $rawfile('FamiljenGrotesk.ttf') });
@@ -1009,29 +1027,37 @@ struct Index {
 
   build() {
     Stack() {
-      Tabs({ barPosition: this.wide ? BarPosition.Start : BarPosition.End, controller: this.tabs, index: this.page }) {
-        TabContent() {
-          NowPage({ wide: this.wide, adds: () => this.tabs.changeIndex(3) })
-        }.tabBar(this.tab($r('app.media.now'), say("Now"), 0))
+      if (this.w.alone) {
+        // Nothing else has anything to show yet.
+        DevicesPage({ first: true })
+          .onAppear(() => {
+            this.page = 0;
+          })
+      } else {
+        Tabs({ barPosition: this.wide ? BarPosition.Start : BarPosition.End, index: this.page }) {
+          TabContent() {
+            NowPage({ wide: this.wide })
+          }.tabBar(this.tab($r('app.media.now'), say("Now"), 0))
 
-        TabContent() {
-          MessagesPage({ wide: this.wide })
-        }.tabBar(this.tab($r('app.media.message'), say("Messages"), 1))
+          TabContent() {
+            MessagesPage({ wide: this.wide })
+          }.tabBar(this.tab($r('app.media.message'), say("Messages"), 1))
 
-        TabContent() {
-          FilesPage()
-        }.tabBar(this.tab($r('app.media.files'), say("Files"), 2))
+          TabContent() {
+            FilesPage()
+          }.tabBar(this.tab($r('app.media.files'), say("Files"), 2))
 
-        TabContent() {
-          DevicesPage()
-        }.tabBar(this.tab($r('app.media.devices'), say("Devices"), 3))
+          TabContent() {
+            DevicesPage()
+          }.tabBar(this.tab($r('app.media.devices'), say("Devices"), 3))
+        }
+        .vertical(this.wide)
+        .barWidth(this.wide ? 96 : '100%')
+        .barHeight(this.wide ? 320 : 64)
+        .onChange((to: number) => {
+          this.page = to;
+        })
       }
-      .vertical(this.wide)
-      .barWidth(this.wide ? 96 : '100%')
-      .barHeight(this.wide ? 320 : 64)
-      .onChange((to: number) => {
-        this.page = to;
-      })
 
       if (this.w.toast !== '') {
         Text(this.w.toast).fontFamily(FONT).fontSize(16).fontColor($r('app.color.ground')).backgroundColor($r('app.color.ink'))

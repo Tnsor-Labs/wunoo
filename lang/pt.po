@@ -3511,17 +3511,14 @@ msgid "{} cannot lend its camera yet"
 msgstr "{} ainda não pode emprestar a sua câmara"
 
 #: apps/harmony/entry/src/main/ets/pages/Index.ets
-msgid "Add your phone, your computer or a tablet, and they are one."
-msgstr "Junte o seu telemóvel, computador ou tablet, e passam a ser um só."
-
 msgid "What plays on your other devices can go on here."
 msgstr "O que toca nos seus outros dispositivos pode continuar aqui."
 
 msgid "Press the arrow on a device to send files to it. What it sends you is here."
 msgstr "Toque na seta de um dispositivo para lhe enviar ficheiros. O que ele lhe enviar aparece aqui."
 
-msgid "Show a code for another phone"
-msgstr "Mostrar um código para outro telemóvel"
+msgid "Open Wunoo on the other device, and it appears here. Or let a phone scan a code."
+msgstr "Abra o Wunoo no outro dispositivo e ele aparece aqui. Ou deixe um telemóvel ler um código."
 
 msgid "This device"
 msgstr "Este dispositivo"

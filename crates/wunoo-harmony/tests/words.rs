@@ -44,6 +44,9 @@ impl Device {
 #[test]
 fn it_pairs_talks_and_sends() {
     let (a, b) = (Device::new("Huawei"), Device::new("Laptop"));
+    // The app shows its first page for as long as none of them is paired.
+    let paired = |d: &Device| d.ask(json!({ "do": "peers" })).as_array().unwrap().iter().filter(|p| p["status"] != "nearby").count();
+    assert_eq!((paired(&a), paired(&b)), (0, 0));
     let link = b.ask(json!({ "do": "link" }));
     a.ask(json!({ "do": "pair_with", "text": link }));
     let (at, bt) = (a.ask(json!({ "do": "id" })), b.ask(json!({ "do": "id" })));
@@ -51,6 +54,7 @@ fn it_pairs_talks_and_sends() {
     b.hear("a is there", |v| v["e"] == "connected" && v["peer"] == at);
     let peers = a.hear("who is there", |v| v["e"] == "peers" && v["peers"][0]["status"] == "connected");
     assert_eq!((&peers["peers"][0]["name"], &peers["peers"][0]["kind"]), (&json!("Laptop"), &json!("phone")));
+    assert_eq!((paired(&a), a.ask(json!({ "do": "peers" }))[0]["name"].clone()), (1, json!("Laptop")));
 
     // A picture is one text, and what the app says comes back the same.
     let news = wunoo_core::Msg::NotificationPosted {

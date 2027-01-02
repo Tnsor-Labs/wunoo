@@ -158,6 +158,8 @@ struct File {
 #[serde(tag = "do", rename_all = "snake_case")]
 enum Ask {
     Id,
+    /// All devices, as `peers` tells them. Nobody has to wait for that at the start.
+    Peers,
     Link,
     CloseLink,
     /// A link, or an address on this network.
@@ -203,6 +205,7 @@ pub fn ask(core: &Core, what: &str) -> Result<String> {
     let node = &core.node;
     let answer = match serde_json::from_str(what).context("nobody understands this")? {
         Ask::Id => json!(node.id()),
+        Ask::Peers => json!(node.peers().iter().map(peer).collect::<Vec<_>>()),
         Ask::Link => json!(node.create_pair_link()),
         Ask::CloseLink => json!(node.close_pair_link()),
         Ask::PairWith { text } if text.trim().starts_with("wunoo:") => json!(node.pair_with_link(text.trim().to_owned())?),

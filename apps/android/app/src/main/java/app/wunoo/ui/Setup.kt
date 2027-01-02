@@ -179,7 +179,7 @@ fun PairScreen(
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Icon(painterResource(kindIcon(d.kind)), null, Modifier.size(24.dp), p.onThere)
-            Txt(d.name, Modifier.weight(1f), Type.strong, p.onThere, lines = 1)
+            Txt(d.name, Modifier.weight(1f), Type.strong, p.onThere, lines = 2)
             Pill(say("Pair"), fill = p.onThere, ink = p.there, enabled = !s.pairing) { Wunoo.pairNearby(d.id) }
         }
     }
