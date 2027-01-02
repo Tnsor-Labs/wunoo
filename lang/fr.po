@@ -3220,8 +3220,8 @@ msgstr "Connexion"
 msgid "Scan the code"
 msgstr "Scanner le code"
 
-msgid "On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both."
-msgstr "Sur un ordinateur, Wunoo affiche un code : visez-le avec cet appareil. Un autre téléphone apparaît ci-dessous une fois Wunoo ouvert sur les deux."
+msgid "On a computer, Wunoo shows a code: point this {} at it. Another phone appears here once Wunoo is open on both."
+msgstr "Sur un ordinateur, Wunoo affiche un code : visez-le avec cet appareil. Un autre téléphone apparaît ici une fois Wunoo ouvert sur les deux."
 
 msgid "Show my code"
 msgstr "Afficher mon code"
@@ -3234,6 +3234,9 @@ msgstr "Donnez-le à un téléphone Android à côté de vous, sans boutique ni 
 
 msgid "Give"
 msgstr "Donner"
+
+msgid "Enter an address"
+msgstr "Saisir une adresse"
 
 msgid "No camera, or nothing found? Enter the other device's address or link."
 msgstr "Pas de caméra, ou rien trouvé ? Saisissez l’adresse ou le lien de l’autre appareil."

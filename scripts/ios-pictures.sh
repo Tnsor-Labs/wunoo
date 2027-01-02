@@ -36,8 +36,9 @@ one() {
         within 60 xcrun simctl terminate "$id" app.wunoo 2> /dev/null || true
         : > "$dir/seen.log"
         env SIMCTL_CHILD_WUNOO_PRETEND=1 "$@" perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl launch --stderr="$dir/seen.log" "$id" app.wunoo "${words[@]}" > /dev/null || { echo "$what $name does not begin"; return 0; }
-        # It says when its first page is there.
-        for _ in $(seq 60); do grep -q seen "$dir/seen.log" && break; sleep 0.5; done
+        # It says when its first page is there. On a busy machine that has taken more than half a minute.
+        for _ in $(seq 180); do grep -q seen "$dir/seen.log" && break; sleep 0.5; done
+        grep -q seen "$dir/seen.log" || { echo "$what $name has not opened"; return 0; }
         # Without its code that page is of no use. It may take a moment, but it has to come.
         if [ "$name" = code ]; then
             for _ in $(seq 120); do grep -q drawn "$dir/seen.log" && break; sleep 0.5; done

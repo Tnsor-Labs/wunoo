@@ -134,6 +134,9 @@ fun PairScreen(
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { scanning = it }
     // Stays when the window gets another size, and the page another shape.
     var address by rememberSaveable { mutableStateOf("") }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    // There is no other device yet, and maybe nobody knows what this is.
+    val first = onCancel == null
     // Two phones need no computer for it: one shows a code, and the other one scans it.
     var showing by rememberSaveable { mutableStateOf(shown) }
     val roomy = roomy
@@ -153,8 +156,9 @@ fun PairScreen(
             Box(Modifier.fillMaxWidth(), Alignment.Center) { show() }
             Pill(if (s.pairing) say("Connecting") else say("Scan the code"), Modifier.fillMaxWidth(), p.surface, enabled = !s.pairing, onClick = look)
         } else {
-            Txt(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine), color = p.muted)
-            Box(Modifier.fillMaxWidth().height(high).clip(RoundedCornerShape(28.dp)).background(p.here), Alignment.Center) {
+            Txt(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears here once Wunoo is open on both.", mine), color = p.muted)
+            // With large letters the buttons need more than that.
+            Box(Modifier.fillMaxWidth().then(if (scanning) Modifier.height(high) else Modifier.heightIn(min = high)).clip(RoundedCornerShape(28.dp)).background(p.here), Alignment.Center) {
                 if (scanning && !s.pairing) Scanner(Modifier.fillMaxSize()) {
                     scanning = false
                     Wunoo.pairWithLink(it)
@@ -167,24 +171,32 @@ fun PairScreen(
         }
         s.pairError?.let { Txt(it, color = p.danger) }
     }
-    val rest = @Composable {
-        if (s.nearby.isNotEmpty()) {
-            Txt(say("On this network"), style = Type.title)
-            for (d in s.nearby) Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(d.name, Modifier.weight(1f), lines = 1)
-                Pill(say("Pair"), fill = p.surface, enabled = !s.pairing) { Wunoo.pairNearby(d.id) }
-            }
+    // The quickest way, so it comes before the code. The others are yellow, here as everywhere.
+    val near = @Composable {
+        if (s.nearby.isNotEmpty()) Txt(say("On this network"), style = Type.title)
+        for (d in s.nearby) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.there).then(p.rim(p.onThere, RoundedCornerShape(24.dp))).padding(start = 18.dp, top = 10.dp, end = 10.dp, bottom = 10.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(kindIcon(d.kind)), null, Modifier.size(24.dp), p.onThere)
+            Txt(d.name, Modifier.weight(1f), Type.strong, p.onThere, lines = 1)
+            Pill(say("Pair"), fill = p.onThere, ink = p.there, enabled = !s.pairing) { Wunoo.pairNearby(d.id) }
         }
+    }
+    val rest = @Composable {
         if (ownApp(context) != null) Line(say("No Wunoo there yet?"), say("Give it to an Android phone beside you, without a store and without mobile data.")) {
             Pill(say("Give"), fill = p.surface, icon = R.drawable.ic_send) { giving = true }
         }
-        Txt(say("No camera, or nothing found? Enter the other device's address or link."), color = p.muted)
-        val connect = {
-            if (address.trim().startsWith("wunoo:")) Wunoo.pairWithLink(address) else Wunoo.pairAddress(address)
-        }
-        Row(Modifier.padding(bottom = 24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Field(address, "192.168.1.20", Modifier.weight(1f), connect) { address = it }
-            Pill(say("Connect"), fill = p.surface, enabled = address.isNotBlank() && !s.pairing, onClick = connect)
+        if (!typing) Pill(say("Enter an address"), Modifier.padding(bottom = 24.dp), p.surface, icon = R.drawable.ic_keys) { typing = true }
+        else {
+            Txt(say("No camera, or nothing found? Enter the other device's address or link."), color = p.muted)
+            val connect = {
+                if (address.trim().startsWith("wunoo:")) Wunoo.pairWithLink(address) else Wunoo.pairAddress(address)
+            }
+            Row(Modifier.padding(bottom = 24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Field(address, "192.168.1.20", Modifier.weight(1f), connect) { address = it }
+                Pill(say("Connect"), fill = p.surface, enabled = address.isNotBlank() && !s.pairing, onClick = connect)
+            }
         }
         if (onCancel != null) Pill(say("Cancel"), Modifier.fillMaxWidth().padding(bottom = 24.dp), p.surface, onClick = onCancel)
     }
@@ -192,7 +204,9 @@ fun PairScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = 1040.dp).padding(horizontal = 20.dp),
         Arrangement.spacedBy(14.dp, if (roomy) Alignment.CenterVertically else Alignment.Top),
     ) {
-        Txt(if (s.pairing) say("Pairing…") else say("Pair a device"), Modifier.padding(top = 12.dp), Type.display)
+        Txt(if (s.pairing) say("Pairing…") else if (first) say("All your devices, together as one") else say("Pair a device"), Modifier.padding(top = 12.dp), Type.display)
+        // With large letters it would push away what there is to press, and a code needs the room as well.
+        if (first && !largeLetters && !showing) Txt(say("Go on with a video, answer a message, take a call or send a file on whichever of them is in front of you. They talk to each other directly, without a cloud."), Modifier.widthIn(max = 640.dp), color = p.muted)
         // Such a screen is seldom held up to another one. It is rather the one that shows a code, as a computer does.
         if (roomy) Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(40.dp)) {
             Column(
@@ -204,11 +218,14 @@ fun PairScreen(
                 Txt(say("Open Wunoo on the phone and point it at this code. It joins all the devices you already have."), Modifier.fillMaxWidth(), color = p.muted)
             }
             Column(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) {
+                near()
                 scan(200.dp)
                 rest()
             }
         } else {
-            scan(300.dp)
+            near()
+            // One sees more in a large picture of the camera. Until then there is room for the rest.
+            scan(if (scanning) 300.dp else 180.dp)
             rest()
         }
     }

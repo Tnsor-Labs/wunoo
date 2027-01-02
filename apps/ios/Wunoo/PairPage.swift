@@ -13,6 +13,8 @@ struct PairPage: View {
     /// Its own code, for another one to scan.
     @State private var shows = ProcessInfo.processInfo.environment["WUNOO_PRETEND"] == "code"
     @State private var typed = ""
+    /// With an address or a link, for those who want that.
+    @State private var types = false
     /// Not the first one.
     private let another: Bool
 
@@ -24,7 +26,11 @@ struct PairPage: View {
             let low = high == .compact
             let two = (wide == .regular || low) && !letters.isAccessibilitySize
             VStack(alignment: .leading, spacing: 16) {
-                Text(another ? say("Pair another device") : say("Pair a device")).font(.display).accessibilityAddTraits(.isHeader)
+                Text(another ? say("Pair another device") : say("All your devices, together as one")).font(.display).accessibilityAddTraits(.isHeader)
+                // With very large letters it would push away what there is to press, and a code needs the room as well.
+                if !another && !letters.isAccessibilitySize && !shows {
+                    Text(say("Go on with a video, answer a message, take a call or send a file on whichever of them is in front of you. They talk to each other directly, without a cloud.")).foregroundStyle(p.muted).frame(maxWidth: 640, alignment: .leading)
+                }
                 if two {
                     HStack(alignment: .top, spacing: 32) {
                         VStack(alignment: .leading, spacing: 12) {
@@ -34,17 +40,19 @@ struct PairPage: View {
                         }
                         .padding(low ? 16 : 24).slab(p.surface, p.ink)
                         VStack(alignment: .leading, spacing: 16) {
+                            around
                             lens(beside: true, high: low ? 140 : 240)
                             rest
                         }
                     }
                 } else {
+                    around
                     if shows {
                         Text(say("Open Wunoo on the other device, choose “Scan the code” and point it at this one. It joins all the devices you already have.")).foregroundStyle(p.muted)
                         OwnCode()
                         Button(say("Scan the code")) { scan() }.buttonStyle(PillStyle(fill: p.surface, ink: p.ink, wide: true))
                         news
-                    } else { lens(beside: false, high: 240) }
+                    } else { lens(beside: false, high: scans ? 300 : letters.isAccessibilitySize ? 240 : 180) }
                     rest
                 }
             }
@@ -54,7 +62,7 @@ struct PairPage: View {
     }
 
     @ViewBuilder private func lens(beside: Bool, high: CGFloat) -> some View {
-        Text(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears below once Wunoo is open on both.", mine)).foregroundStyle(p.muted)
+        Text(say("On a computer, Wunoo shows a code: point this {} at it. Another phone appears here once Wunoo is open on both.", mine)).foregroundStyle(p.muted)
         ZStack {
             RoundedRectangle(cornerRadius: 28, style: .continuous).fill(p.here)
             if scans { Scanner { scans = false; w.pair(with: $0) }.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) } else {
@@ -77,7 +85,8 @@ struct PairPage: View {
         if let e = w.pairError { Text(e).foregroundStyle(p.danger) }
     }
 
-    @ViewBuilder private var rest: some View {
+    /// The quickest way, so it comes before the code. The others are yellow, here as everywhere.
+    @ViewBuilder private var around: some View {
         if !w.nearby.isEmpty {
             Text(say("On this network")).font(.heading).accessibilityAddTraits(.isHeader)
             ForEach(w.nearby) { d in
@@ -88,16 +97,23 @@ struct PairPage: View {
                         Spacer()
                         Text(say("Pair")).font(.strong)
                     }
-                    .padding(18).slab(p.idle, p.onIdle)
+                    .padding(18).slab(p.mark, p.onMark)
                 }
                 .buttonStyle(Gives())
             }
         }
-        Text(say("No camera, or nothing found? Enter the other device's address or link.")).foregroundStyle(p.muted)
-        HStack(spacing: 8) {
-            TextField("192.168.1.20", text: $typed, prompt: p.hint("192.168.1.20")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule()).rim(Capsule()).onSubmit(connect)
-            Button(say("Connect"), action: connect).buttonStyle(PillStyle(fill: p.here, ink: p.onHere)).disabled(typed.isEmpty)
+    }
+
+    @ViewBuilder private var rest: some View {
+        if types {
+            Text(say("No camera, or nothing found? Enter the other device's address or link.")).foregroundStyle(p.muted)
+            HStack(spacing: 8) {
+                TextField("192.168.1.20", text: $typed, prompt: p.hint("192.168.1.20")).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .padding(.horizontal, 18).frame(minHeight: 48).background(p.surface, in: Capsule()).rim(Capsule()).onSubmit(connect)
+                Button(say("Connect"), action: connect).buttonStyle(PillStyle(fill: p.here, ink: p.onHere)).disabled(typed.isEmpty)
+            }
+        } else {
+            Button(say("Enter an address"), systemImage: "keyboard") { types = true }.buttonStyle(PillStyle(fill: p.surface, ink: p.ink))
         }
     }
 

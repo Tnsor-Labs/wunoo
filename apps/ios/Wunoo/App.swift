@@ -90,13 +90,17 @@ struct Root: View {
     var body: some View {
         TabView(selection: $page) {
             Paper { w.paired.isEmpty ? AnyView(PairPage()) : AnyView(NowPage()) }
-                .tabItem { Label(say("Now"), systemImage: "rectangle.on.rectangle") }.tag(Page.now)
-            Paper { MessagesPage() }.badge(news.new)
-                .tabItem { Label(say("Messages"), systemImage: "bubble.left.and.bubble.right") }.tag(Page.messages)
-            Paper { TouchpadPage() }.tabItem { Label(say("Touchpad"), systemImage: "hand.point.up.left") }.tag(Page.touchpad)
-            Paper { FilesPage() }.tabItem { Label(say("Files"), systemImage: "folder") }.tag(Page.files)
+                .tabItem { Label(alone ? say("Start") : say("Now"), systemImage: "rectangle.on.rectangle") }.tag(Page.now)
+            // They have nothing to show until there is another device.
+            if !alone {
+                Paper { MessagesPage() }.badge(news.new)
+                    .tabItem { Label(say("Messages"), systemImage: "bubble.left.and.bubble.right") }.tag(Page.messages)
+                Paper { TouchpadPage() }.tabItem { Label(say("Touchpad"), systemImage: "hand.point.up.left") }.tag(Page.touchpad)
+                Paper { FilesPage() }.tabItem { Label(say("Files"), systemImage: "folder") }.tag(Page.files)
+            }
             Paper { SettingsPage() }.tabItem { Label(say("Settings"), systemImage: "slider.horizontal.3") }.tag(Page.settings)
         }
+        .onChange(of: alone) { if $0 && page != .settings { page = .now } }
         .overlay(alignment: .top) { words }
         .sheet(item: $w.code) { CodeSheet(code: $0).modifier(Themed()).interactiveDismissDisabled() }
         .alert(offer, isPresented: Binding(get: { w.offered != nil }, set: { if !$0 { w.offered = nil } }), presenting: w.offered) { r in
@@ -115,6 +119,9 @@ struct Root: View {
             #endif
         }
     }
+
+    /// No other device is paired, and that is known by now.
+    private var alone: Bool { w.known && w.paired.isEmpty }
 
     private var offer: String {
         guard let r = w.offered else { return "" }

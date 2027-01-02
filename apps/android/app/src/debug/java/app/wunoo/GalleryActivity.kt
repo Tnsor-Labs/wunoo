@@ -83,7 +83,7 @@ class GalleryActivity : ComponentActivity() {
         Media::class.java.getDeclaredField("readAt").apply { isAccessible = true }.setLong(Media, at)
         val s = WunooState(name = "This phone", known = true, coverColors = what != "plain", peers = listOf(desk))
         return when (what) {
-            "first" -> s.copy(peers = emptyList())
+            "first" -> s.copy(peers = listOf(tablet.copy(status = PeerStatus.NEARBY)))
             "quiet", "plain" -> s
             "one" -> s.copy(there = mapOf("d" to WunooState.Remote(listOf(film), at)))
             "send" -> s.copy(peers = listOf(desk, tablet, phone, away), sending = Parcel.Screen)
