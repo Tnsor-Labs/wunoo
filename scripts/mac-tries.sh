@@ -28,8 +28,12 @@ for who in Anna Ben; do
     pids+=($!)
     until_ "$who is there" as $who status
 done
+# What its window does in its first moments, in case it is late.
+sample "${pids[1]}" 2 -mayDie -file seen/first.sample.txt > /dev/null 2>&1 &
 sleep 3
 shot window
+sleep 3
+shot window-later
 link=$(as Anna pair | grep -o "wunoo://[^' ]*")
 as Ben pair "$link"
 until_ "Anna knows Ben" knows Anna Ben

@@ -804,9 +804,10 @@ impl Window {
 fn fit_before(win: &MainWindow) {
     // As it is in the window itself.
     const LIKES: (f32, f32) = (1080.0, 740.0);
-    let room = crate::system::frame::room();
-    let most = (room.0 - FRAME.0, room.1 - FRAME.1);
-    if room.0 > 1.0 && (most.0 < LIKES.0 || most.1 < LIKES.1) {
+    let Some(room) = crate::system::frame::room() else { return };
+    // To the sides a little of what is behind it can be seen. Above and below there is none to spare.
+    let most = (room.0 - FRAME.0, room.1);
+    if most.0 < LIKES.0 || most.1 < LIKES.1 {
         win.window().set_size(LogicalSize::new(LIKES.0.min(most.0), LIKES.1.min(most.1)));
     }
 }

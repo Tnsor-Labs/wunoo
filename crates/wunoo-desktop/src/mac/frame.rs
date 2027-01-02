@@ -1,19 +1,22 @@
 //! The bar above a window, in the colour of what is below it.
 
 use objc2::{MainThreadMarker, rc::Retained};
-use objc2_app_kit::{NSColor, NSView};
-use objc2_core_graphics::{CGDisplayBounds, CGMainDisplayID};
+use objc2_app_kit::{NSColor, NSScreen, NSView, NSWindow, NSWindowStyleMask};
 use slint::winit_030::winit::{
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
     platform::macos::WindowExtMacOS,
     window::Window,
 };
 
-/// How much room there is on the screen with the menu, in the measure of windows. A Mac makes a window that is
-/// larger than that smaller by itself, and what is drawn in it does not always follow.
-pub fn room() -> (f32, f32) {
-    let all = CGDisplayBounds(CGMainDisplayID()).size;
-    (all.width as f32, all.height as f32)
+/// How much room there is for what is drawn in a window, on the screen with the menu: without the menu, the Dock
+/// and the bar of the window, in the measure of windows. A Mac makes a window that is larger than that smaller by
+/// itself, and what is drawn in it follows only later.
+pub fn room() -> Option<(f32, f32)> {
+    let main = MainThreadMarker::new()?;
+    // The first one is that with the menu.
+    let free = NSScreen::screens(main).firstObject()?.visibleFrame();
+    let one = NSWindow::contentRectForFrameRect_styleMask(free, NSWindowStyleMask::Titled, main);
+    (one.size.width > 1.0 && one.size.height > 1.0).then_some((one.size.width as f32, one.size.height as f32))
 }
 
 /// Red, green and blue. The words on it a Mac chooses itself.
