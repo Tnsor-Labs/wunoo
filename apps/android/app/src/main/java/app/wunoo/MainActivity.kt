@@ -242,7 +242,7 @@ internal fun App(made: WunooState? = null, first: Int = 0, wish: String? = null)
                         Txt(say("Messages, calls and more need your OK"), Modifier.weight(1f), lines = 2)
                         Txt(say("Set up"), style = Type.strong)
                     }
-                    NowScreen(s, fill)
+                    NowScreen(s, fill, { tab = Tab.Files }, { adding = true })
                 }
                 Tab.Touchpad -> TouchpadScreen(s, fill)
                 Tab.Files -> FilesScreen(s, fill)

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.runtime.movableContentOf
@@ -59,6 +60,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -150,10 +152,10 @@ import uniffi.wunoo.tintOfCover
 
 /**
  * Every device, this one at the bottom where the thumb is. Things move across the
- * seams between them.
+ * seams between them. [onFiles] and [onAdd] open what is elsewhere in the app.
  */
 @Composable
-fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
+fun NowScreen(s: WunooState, modifier: Modifier = Modifier, onFiles: () -> Unit = {}, onAdd: () -> Unit = {}) {
     val context = LocalContext.current
     var filesFor by rememberSaveable { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
@@ -171,8 +173,22 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
     val alone = busy <= 1
 
     @Composable
-    fun Other(d: Peer, fills: Boolean, big: Boolean) {
+    fun Other(d: Peer, fills: Boolean, big: Boolean, roomy: Boolean = false) {
         val remote = s.there[d.id]
+        val send = {
+            filesFor = d.id
+            pick.launch(arrayOf("*/*"))
+        }
+        // What there is to do instead, rather than nothing.
+        val deeds = if (!roomy || several || !d.isOnline || d in plays) emptyList() else listOf(
+            Deed(R.drawable.ic_up, say("Send files")) { send() },
+            Deed(R.drawable.ic_files, say("Open its files")) {
+                Wunoo.browse(d.id)
+                onFiles()
+            },
+            Deed(R.drawable.ic_see, say("See its screen")) { Screens.see(context, d.id, from = it) },
+            Deed(R.drawable.ic_bell, say("Make it ring")) { if (!Wunoo.send(Msg.Ring(true), d.id)) Wunoo.toast(say("{} is not reachable right now", d.name)) },
+        )
         Slab(
             on = d.id,
             kind = d.kind,
@@ -197,11 +213,9 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
             fills = fills,
             big = big,
             tinted = s.coverColors,
-            onFiles = {
-                filesFor = d.id
-                pick.launch(arrayOf("*/*"))
-            },
-            onScreen = if (d.isOnline) ({ Screens.see(context, d.id, from = it) }) else null,
+            deeds = deeds,
+            onFiles = send.takeIf { deeds.isEmpty() },
+            onScreen = if (d.isOnline && deeds.isEmpty()) ({ Screens.see(context, d.id, from = it) }) else null,
             onCamera = if (d.camera) ({ Screens.see(context, d.id, camera = true, from = it) }) else null,
             along = d.id in along,
             onAlong = if (d.along && d.isOnline && (s.here.isNotEmpty() || along.isNotEmpty())) ({ Along.play(context, d.id, d.id !in along) }) else null,
@@ -210,7 +224,7 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
     }
 
     @Composable
-    fun Here(fills: Boolean, big: Boolean) = Slab(
+    fun Here(fills: Boolean, big: Boolean, deeds: List<Deed>) = Slab(
         on = null,
         kind = null,
         device = say("This {}", mine),
@@ -232,7 +246,8 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
         big = big,
         tinted = s.coverColors,
         shown = s.shownTo != null,
-        onScreen = if (s.online.isEmpty() && s.shownTo == null) null else ({
+        deeds = deeds,
+        onScreen = if ((s.online.isEmpty() || deeds.isNotEmpty()) && s.shownTo == null) null else ({
             if (s.shownTo != null) ScreenService.stop(context) else Wunoo.offer(Parcel.Screen)
         }),
         // It plays along itself, or others do with it.
@@ -242,8 +257,21 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
     ) { Wunoo.continueThere(it.id) }
 
     // It stays the same card, wherever it is on the page, and grows from a line to all it has.
-    val here by rememberUpdatedState<@Composable (Boolean, Boolean) -> Unit> { fills, big -> Here(fills, big) }
-    val card = remember { movableContentOf { fills: Boolean, big: Boolean -> here(fills, big) } }
+    val here by rememberUpdatedState<@Composable (Boolean, Boolean, Boolean) -> Unit> { fills, big, roomy ->
+        Here(
+            fills, big,
+            if (!roomy || s.here.isNotEmpty()) emptyList() else listOfNotNull(
+                Deed(R.drawable.ic_show, say("Show screen")) { Wunoo.offer(Parcel.Screen) }.takeIf { s.online.isNotEmpty() && s.shownTo == null },
+                Deed(R.drawable.ic_devices, say("Add a device")) { onAdd() },
+                Deed(R.drawable.ic_search, say("Find on all devices")) {
+                    Wunoo.findEverywhere("")
+                    onFiles()
+                }.takeIf { s.online.isNotEmpty() },
+                Deed(R.drawable.ic_clip, say("Send clipboard")) { Wunoo.sendClipboard(context) }.takeIf { s.online.isNotEmpty() },
+            ),
+        )
+    }
+    val card = remember { movableContentOf { fills: Boolean, big: Boolean, roomy: Boolean -> here(fills, big, roomy) } }
 
     // Room goes to what plays. With nothing on it, this phone needs but a line.
     val hereFills = busy == 0 || s.here.isNotEmpty()
@@ -258,11 +286,11 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
                 val side = Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState())
                 Column(side) {
-                    card(true, s.here.isNotEmpty() && tall >= 560.dp)
+                    card(true, s.here.isNotEmpty() && tall >= 560.dp, tall >= 560.dp)
                     if (s.photosFirst && tall >= 560.dp) Shots(s)
                 }
                 Column(side, Arrangement.spacedBy(6.dp)) {
-                    for (d in others) key(d.id) { Other(d, d in plays || !several, plays.size == 1 && tall >= (560 + 82 * (others.size - 1)).dp) }
+                    for (d in others) key(d.id) { Other(d, d in plays || !several, plays.size == 1 && tall >= (560 + 82 * (others.size - 1)).dp, tall >= 560.dp) }
                 }
             }
         } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(6.dp)) {
@@ -273,9 +301,9 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
                 Arrangement.spacedBy(6.dp),
             ) {
                 for (d in others) key(d.id) { Other(d, d in plays || (busy == 0 && !several), big) }
-                if (hereFills) card(true, big) else if (!stays) card(false, false)
+                if (hereFills) card(true, big, false) else if (!stays) card(false, false, false)
             }
-            if (!hereFills && stays) card(false, false)
+            if (!hereFills && stays) card(false, false, false)
         }
     }
 }
@@ -347,6 +375,9 @@ private fun Network(n: Signal, ink: Color) = Row(Modifier, Arrangement.spacedBy(
     Txt(n.kind, style = Type.small, color = ink, one = true)
 }
 
+/** Something to do with a device. Told how a page can open out of its card. */
+private class Deed(val icon: Int, val text: String, val does: (Bundle?) -> Unit)
+
 /** One device: what it plays, and the button that moves it. [on] is null for this phone. */
 @Composable
 private fun Slab(
@@ -375,6 +406,8 @@ private fun Slab(
     moving: Boolean = false,
     /** How loud it is there, if it says. */
     volume: Int? = null,
+    /** What there is to do while nothing plays, if there is room to say it in words. */
+    deeds: List<Deed> = emptyList(),
     onFiles: (() -> Unit)? = null,
     /** What else can be done with it. */
     can: List<Ability> = emptyList(),
@@ -620,7 +653,22 @@ private fun Slab(
                 Spacer(Modifier.height(8.dp))
                 Txt(empty.first, style = Type.title, color = ink)
                 Spacer(Modifier.height(4.dp))
-                Txt(empty.second, color = ink)
+                // Two lines in any case, so that the tiles on the card beside it are as high up as these.
+                Txt(empty.second, if (deeds.isEmpty()) Modifier else Modifier.heightIn(min = with(LocalDensity.current) { (Type.body.lineHeight * 2).toDp() }), color = ink)
+                if (deeds.isNotEmpty()) Spacer(Modifier.height(10.dp))
+                for (two in deeds.chunked(2)) Row(Modifier.padding(top = 6.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(6.dp)) {
+                    for (d in two) Column(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 104.dp).clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = .1f))
+                            .then(palette.rim(ink, RoundedCornerShape(18.dp)))
+                            .clickable(role = Role.Button) { d.does(opening()) }
+                            .semantics { contentDescription = if (there) d.text + ", " + device else d.text }
+                            .padding(16.dp, 14.dp),
+                        Arrangement.SpaceBetween,
+                    ) {
+                        Icon(painterResource(d.icon), null, Modifier.size(26.dp), ink)
+                        Txt(d.text, Modifier.padding(top = 12.dp).clearAndSetSemantics { }, Type.strong, ink, 2)
+                    }
+                }
             }
         }
         val h = air.held
