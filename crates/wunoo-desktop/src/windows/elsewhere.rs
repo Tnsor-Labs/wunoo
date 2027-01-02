@@ -250,35 +250,47 @@ mod tests {
         p.player.art = Some(picture.into_inner());
         let (tx, mut told) = unbounded_channel();
         let mut e = Elsewhere::new(tx, PathBuf::new());
-        e.sync(&[("a", "Ana's phone", Some(&p))]).await;
-        if e.slots.is_empty() {
-            return println!("this Windows has no players");
-        }
         let title = |s: &Session| Some(s.TryGetMediaPropertiesAsync().ok()?.join().ok()?.Title().ok()?.to_string());
-        let find = || all.GetSessions().unwrap().into_iter().find(|s| title(s).as_deref() == Some("Slow tide"));
-        let mut one = None;
-        for _ in 0..50 {
-            one = find();
-            if one.is_some() {
-                break;
+        let find = |song: &str| all.GetSessions().unwrap().into_iter().find(|s| title(s).as_deref() == Some(song));
+        // Now and then Windows takes the title and never the cover, about once on 60 machines that have just started. To
+        // tell it again does not help, and neither does waiting. The next song has to have its own then.
+        let mut shown = None;
+        for song in ["Slow tide", "High water", "First light"] {
+            p.player.title = song.into();
+            e.sync(&[("a", "Ana's phone", Some(&p))]).await;
+            if e.slots.is_empty() {
+                return println!("this Windows has no players");
             }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-        let s = one.unwrap_or_else(|| {
-            let all: Vec<_> = all.GetSessions().unwrap().into_iter().map(|s| (s.SourceAppUserModelId().map(|i| i.to_string()), title(&s))).collect();
-            panic!("nobody sees it, only {all:?}")
-        });
-        let is = s.TryGetMediaPropertiesAsync().unwrap().await.unwrap();
-        assert_eq!((is.Artist().unwrap(), is.AlbumTitle().unwrap()), ("Marta".into(), "Spotify on Ana's phone".into()));
-        // Now and then Windows has the title a moment before it has the cover.
-        let cover = || s.TryGetMediaPropertiesAsync()?.join()?.Thumbnail();
-        for _ in 0..50 {
-            if cover().is_ok() {
-                break;
+            let mut one = None;
+            for _ in 0..50 {
+                one = find(song);
+                if one.is_some() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
             }
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            let s = one.unwrap_or_else(|| {
+                let all: Vec<_> = all.GetSessions().unwrap().into_iter().map(|s| (s.SourceAppUserModelId().map(|i| i.to_string()), title(&s))).collect();
+                panic!("nobody sees it, only {all:?}")
+            });
+            let is = s.TryGetMediaPropertiesAsync().unwrap().await.unwrap();
+            assert_eq!((is.Artist().unwrap(), is.AlbumTitle().unwrap()), ("Marta".into(), "Spotify on Ana's phone".into()));
+            let cover = || s.TryGetMediaPropertiesAsync()?.join()?.Thumbnail();
+            for _ in 0..50 {
+                if cover().is_ok() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            match cover() {
+                Ok(_) => {
+                    shown = Some((s, song));
+                    break;
+                }
+                Err(e) => println!("Windows missed the cover of {song}: {e:?}"),
+            }
         }
-        assert!(cover().is_ok(), "no cover: {:?}", cover().err());
+        let (s, song) = shown.expect("no song has its cover");
         // Windows passes on the times on their own, and a little later. Now and then it misses the first ones.
         let ends = || s.GetTimelineProperties().unwrap().EndTime().unwrap().Duration;
         for _ in 0..100 {
@@ -298,7 +310,7 @@ mod tests {
         // When it is gone there, it is gone here.
         e.sync(&[("a", "Ana's phone", None)]).await;
         for _ in 0..50 {
-            if find().is_none() {
+            if find(song).is_none() {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
