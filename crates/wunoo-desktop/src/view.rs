@@ -464,6 +464,7 @@ pub struct SettingsView {
     pub unlock_by_phone: bool,
     pub phone_speaker: bool,
     pub cover_colors: bool,
+    pub photos_first: bool,
     /// How large everything is, in percent.
     pub size: u16,
     /// Whether the Wi-Fi radio stays awake, if there is one.

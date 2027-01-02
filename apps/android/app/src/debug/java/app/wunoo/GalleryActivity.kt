@@ -23,6 +23,7 @@ import uniffi.wunoo.Direction
 import uniffi.wunoo.Entry
 import uniffi.wunoo.Peer
 import uniffi.wunoo.PeerStatus
+import uniffi.wunoo.Photo
 import uniffi.wunoo.Player
 import uniffi.wunoo.Signal
 import uniffi.wunoo.Taken
@@ -77,6 +78,7 @@ class GalleryActivity : ComponentActivity() {
         val phone = peer("p", "Ana's phone", DeviceKind.PHONE, 82).copy(signal = Signal(3u, "5G"))
         val away = peer("w", "Work laptop", DeviceKind.LAPTOP, null).copy(status = PeerStatus.OFFLINE)
         val song = player("s", "Spotify", "Slow tide", "Marta and the Harbour", cover(300, 300, 0xFF601846.toInt(), 0xFFDC783C.toInt()))
+        val shots = (0..8).map { Photo("$it", "$it.jpg", 0uL, cover(240, 240, 0xFF0A5AA0.toInt() + it * 0x180000, 0xFFF0C850.toInt() - it * 0x0F00)) }
         val film = player("v", "YouTube", "How a lighthouse lens is made", "Workshop films", cover(480, 270, 0xFF185A6E.toInt(), 0xFFE6BE78.toInt()))
         val at = Media.clock()
         // As if it had just been read.
@@ -85,7 +87,7 @@ class GalleryActivity : ComponentActivity() {
         return when (what) {
             "first" -> s.copy(peers = listOf(tablet.copy(status = PeerStatus.NEARBY)))
             "quiet", "plain" -> s
-            "away" -> s.copy(peers = listOf(desk.copy(outside = true)), fromAnywhere = true)
+            "away" -> s.copy(peers = listOf(desk.copy(outside = true), phone), fromAnywhere = true, photos = mapOf("p" to shots))
             "one" -> s.copy(there = mapOf("d" to WunooState.Remote(listOf(film), at)))
             "send" -> s.copy(peers = listOf(desk, tablet, phone, away), sending = Parcel.Screen)
             "find" -> {
@@ -101,7 +103,7 @@ class GalleryActivity : ComponentActivity() {
             }
             else -> s.copy(
                 peers = listOf(desk, tablet, phone, away), here = listOf(song), volumes = mapOf("d" to 60),
-                there = mapOf("d" to WunooState.Remote(listOf(film), at)),
+                there = mapOf("d" to WunooState.Remote(listOf(film), at)), photos = mapOf("p" to shots),
                 transfers = listOf(
                     transfer("a", "holiday.mp4", Direction.OUTGOING, TransferState.ACTIVE),
                     transfer("b", "Report.pdf", Direction.INCOMING, TransferState.DONE),

@@ -57,6 +57,8 @@ import UserNotifications
     @Published private(set) var calls: [String: Call] = [:]
     @Published private(set) var transfers: [TransferUpdate] = []
     @Published private(set) var folder: Folder?
+    /// The latest ones of each phone that lets others see them.
+    @Published private(set) var photos: [String: [Photo]] = [:]
     @Published private(set) var ringing: String?
     @Published private(set) var pairing = false
     @Published var code: Code?
@@ -75,6 +77,8 @@ import UserNotifications
     @AppStorage("files") var showsFiles = false
     /// Cards take the colour of the cover, not of where it plays.
     @AppStorage("coverColours") var coverColours = true
+    /// The latest photos of other phones stand on the first page, if there is room.
+    @AppStorage("photosFirst") var photosFirst = true
     /// Goes on through the internet where the other devices are not near, if one of them has a way in.
     @AppStorage("fromAnywhere", store: Home.settings) var fromAnywhere = false { didSet { node?.setAway(on: fromAnywhere) } }
     @AppStorage("computer") private var chosen = ""
@@ -426,6 +430,28 @@ import UserNotifications
         say(toast: say("Getting {} from {}", (e.name as NSString).lastPathComponent, nameOf(f.on)))
     }
 
+    private var looksAtPhotos = false
+    private var glancesAtPhotos = false
+
+    /// The latest pictures on other phones, from now on.
+    func lookAtPhotos() {
+        guard !looksAtPhotos else { return }
+        looksAtPhotos = true
+        for d in online { send(.photosAsk, d.id) }
+    }
+
+    /// The same for the first page, where nobody has asked for them. So it is not done over mobile data.
+    func glanceAtPhotos() {
+        guard !glancesAtPhotos else { return }
+        glancesAtPhotos = true
+        for d in online where !d.outside { send(.photosAsk, d.id) }
+    }
+
+    func fetch(_ photo: Photo, _ on: String) {
+        guard trySend(.photoWant(id: photo.id), on) else { return }
+        say(toast: say("Getting {} from {}", photo.name, nameOf(on)))
+    }
+
     // The rest
 
     func act(_ on: String, _ a: Ability) { trySend(.do(id: a.id), on) }
@@ -476,10 +502,11 @@ import UserNotifications
             send(.media(players: []), peer)
             news.connected(peer)
             if let f = folder, f.on == peer { send(.folderAsk(path: f.path, find: f.find), peer) }
+            if looksAtPhotos || glancesAtPhotos && !peers.contains(where: { $0.id == peer && $0.outside }) { send(.photosAsk, peer) }
         case .disconnected(let peer):
             withAnimation { (there[peer], calls[peer]) = (nil, nil) }
             news.disconnected(peer)
-            (volumes[peer], abilities[peer], passing[peer]) = (nil, nil, nil)
+            (volumes[peer], abilities[peer], passing[peer], photos[peer]) = (nil, nil, nil, nil)
             if ringing == peer { stopRinging() }
             if offered?.peer == peer { offered = nil }
         case .pairCode(let peer, let name, let c):
@@ -545,6 +572,7 @@ import UserNotifications
         case .previewAsk(let path): preview(for: peer, path)
         case .fileWant(let path): fetched(by: peer, path)
         case .photosAsk: send(.photos(allowed: false, photos: []), peer)
+        case .photos(let allowed, let all): photos[peer] = allowed ? all : nil
         case .ring(let on):
             if on {
                 ringing = peer
@@ -653,9 +681,9 @@ extension Wunoo {
     static let pretends = ProcessInfo.processInfo.environment["WUNOO_PRETEND"] != nil
 
     /// A cover, from one colour to another.
-    private func drawn() -> Data {
+    private func drawn(_ green: CGFloat = 0.42) -> Data {
         UIGraphicsImageRenderer(size: CGSize(width: 320, height: 180)).jpegData(withCompressionQuality: 0.9) { c in
-            let of = [UIColor(red: 0.08, green: 0.42, blue: 0.5, alpha: 1), UIColor(red: 0.9, green: 0.78, blue: 0.42, alpha: 1)].map(\.cgColor)
+            let of = [UIColor(red: 0.08, green: green, blue: 0.5, alpha: 1), UIColor(red: 0.9, green: 0.78, blue: 0.42, alpha: 1)].map(\.cgColor)
             guard let g = CGGradient(colorsSpace: nil, colors: of as CFArray, locations: nil) else { return }
             c.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 320, y: 180), options: [])
         }
@@ -696,6 +724,7 @@ extension Wunoo {
             durationMs: 254_000, canSeek: true, canNext: true, canPrevious: true, url: nil, art: ProcessInfo.processInfo.environment["WUNOO_COVER"].map { _ in drawn() }, speed: nil
         )], at: Date())
         volumes["b"] = 60
+        photos["a"] = (0 ..< 9).map { Photo(id: "\($0)", name: "\($0).jpg", takenMs: 0, thumb: drawn(0.1 + CGFloat($0) * 0.09)) }
         if ProcessInfo.processInfo.environment["WUNOO_PAGE"] == "messages" { news.pretend() }
         func moves(_ id: String, _ d: Direction, _ s: TransferState, _ t: String, _ done: UInt64) -> TransferUpdate {
             TransferUpdate(id: id, peer: "b", direction: d, state: s, title: t, fileCount: 1, totalBytes: 90_000_000, doneBytes: done, bytesPerSecond: 18_000_000, saved: [], error: nil, photos: false)

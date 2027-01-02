@@ -453,6 +453,11 @@ fun SettingsScreen(s: WunooState, modifier: Modifier = Modifier, onPair: () -> U
             say("What plays gives its color to the card, instead of blue for this {} and yellow for other devices.", mine),
             s.coverColors, Wunoo::setCoverColors,
         )
+        // Only where there is room for them, and wherever somebody has hidden them.
+        if (roomy || !s.photosFirst) Choice(
+            say("Photos on the first page"), say("The latest ones of your other phones stand there, below what plays."),
+            s.photosFirst, Wunoo::setPhotosFirst,
+        )
         val keepers by Keep.by.collectAsStateWithLifecycle()
         val could by Keep.could.collectAsStateWithLifecycle()
         for (d in s.paired) if (d.id in keepers || d.isOnline && d.id in could) Choice(

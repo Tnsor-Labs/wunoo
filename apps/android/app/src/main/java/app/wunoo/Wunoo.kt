@@ -164,6 +164,8 @@ data class WunooState(
     val showNews: Boolean = false,
     /** Cards take the colour of the cover, not of where it plays. */
     val coverColors: Boolean = true,
+    /** The latest photos of other phones stand on the first page of a large screen. */
+    val photosFirst: Boolean = true,
     /** Something waits for the user to choose a device. */
     val sending: Parcel? = null,
     /** The device that sees the screen of this one. */
@@ -320,6 +322,7 @@ object Wunoo {
                 syncClipboard = prefs.getBoolean("clipboard", true),
                 showNews = prefs.getBoolean("news", false),
                 coverColors = prefs.getBoolean("coverColors", true),
+                photosFirst = prefs.getBoolean("photosFirst", true),
                 letsChange = prefs.getBoolean("letsChange", false),
                 fromAnywhere = prefs.getBoolean("fromAnywhere", false),
             )
@@ -553,11 +556,25 @@ object Wunoo {
         runCatching { node?.sendPhotos(to, files) }.onFailure { Log.w("wunoo", "cannot send new photos", it) }.getOrNull()
 
     private var looking = false
+    private var glancing = false
 
     /** The latest pictures on other phones, from now on. */
     fun lookAtPhotos() {
         looking = true
         broadcast(Msg.PhotosAsk)
+    }
+
+    /** The same for the first page, where nobody has asked for them. So it is not done over mobile data. */
+    fun glanceAtPhotos() {
+        if (glancing) return
+        glancing = true
+        for (d in state.value.online) if (!d.outside) send(Msg.PhotosAsk, d.id)
+    }
+
+    fun setPhotosFirst(on: Boolean) {
+        prefs.edit().putBoolean("photosFirst", on).apply()
+        _state.update { it.copy(photosFirst = on) }
+        if (!on) toast(say("In the settings you can show them again."))
     }
 
     /** With [top] it was found by looking on all devices, and one gets no further up from there. */
@@ -1001,7 +1018,7 @@ object Wunoo {
                 Bluetooth.send(context, e.peer)
                 Near.tell(context, e.peer)
                 Calls.send(e.peer)
-                if (looking) send(Msg.PhotosAsk, e.peer)
+                if (looking || glancing && state.value.peers.none { it.id == e.peer && it.outside }) send(Msg.PhotosAsk, e.peer)
                 // It may have changed, or its answer got lost.
                 _state.update { s ->
                     // Also one that was away when the others began to look.

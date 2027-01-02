@@ -1078,6 +1078,8 @@ fn wire(win: &MainWindow, tx: UnboundedSender<Input>) {
     });
     on!(on_toggle_phone_speaker, || Action::TogglePhoneSpeaker);
     on!(on_toggle_cover_colors, || Action::ToggleCoverColors);
+    on!(on_toggle_photos_first, || Action::TogglePhotosFirst);
+    on!(on_glance_at_photos, || Action::GlanceAtPhotos);
     on!(on_resize, |larger| Action::Size(size::step(size::now(), larger)));
     on!(on_usual_size, || Action::Size(100));
     on!(on_add_monitor, |id| Action::AddMonitor { on: id.into() });
@@ -2072,6 +2074,7 @@ impl Screen {
         api.set_unlock_by_phone(s.unlock_by_phone);
         api.set_phone_speaker(s.phone_speaker);
         api.set_cover_colors(s.cover_colors);
+        api.set_photos_first(s.photos_first);
         api.set_size(i32::from(if s.size == 0 { 100 } else { s.size }));
         if size::own(s.size) {
             size::settle_main(w.window());

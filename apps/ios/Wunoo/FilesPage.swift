@@ -46,6 +46,7 @@ struct FilesPage: View {
                     // As far as the edge of the screen, where it goes on.
                     .padding(.horizontal, -16)
                 }
+                Shots(row: true)
                 if !w.transfers.isEmpty {
                     HStack {
                         Text(say("Transfers")).font(.heading).accessibilityAddTraits(.isHeader)
@@ -59,11 +60,64 @@ struct FilesPage: View {
             .padding(16).frame(maxWidth: 640).frame(maxWidth: .infinity)
         }
         .quickLookPreview($shows)
+        .onAppear { w.lookAtPhotos() }
     }
 
     private func open(_ t: TransferUpdate) {
         guard t.direction == .incoming, t.state == .done, let f = t.saved.first else { return }
         shows = URL(fileURLWithPath: f)
+    }
+}
+
+/// The latest photos of other phones: in a row, or on the first page of a large screen, where there would be nothing else.
+struct Shots: View {
+    @EnvironmentObject private var w: Wunoo
+    @Environment(\.palette) private var p
+    let row: Bool
+
+    private struct Shot: Identifiable {
+        let on: String
+        let photo: Photo
+        var id: String { on + photo.id }
+    }
+
+    var body: some View {
+        let all = w.photos.flatMap { on, all in all.map { Shot(on: on, photo: $0) } }.sorted { ($0.photo.takenMs, $1.id) > ($1.photo.takenMs, $0.id) }
+        let phones = Set(all.map(\.on))
+        if !all.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(say("Latest photos on {}", phones.count == 1 ? w.nameOf(all[0].on) : say("your phones"))).font(.heading).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if !row { Round(icon: "xmark", label: say("Do not show photos here"), ink: p.muted) { hide() } }
+                }
+                .padding(.leading, row ? 0 : 8)
+                if row {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) { ForEach(all.prefix(24)) { one($0).frame(width: 112, height: 112) } }.padding(.horizontal, 16)
+                    }
+                    // As far as the edge of the screen, where it goes on.
+                    .padding(.horizontal, -16)
+                } else {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                        ForEach(all.prefix(9)) { one($0).aspectRatio(1, contentMode: .fit) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func one(_ s: Shot) -> some View {
+        Button { w.fetch(s.photo, s.on) } label: {
+            Color.clear.overlay { if let i = UIImage(data: s.photo.thumb) { Image(uiImage: i).resizable().aspectRatio(contentMode: .fill) } }
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+        }
+        .buttonStyle(Gives()).accessibilityLabel(say("Get {}", s.photo.name))
+    }
+
+    private func hide() {
+        withAnimation { w.photosFirst = false }
+        w.say(toast: say("In the settings you can show them again."))
     }
 }
 

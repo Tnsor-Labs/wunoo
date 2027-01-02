@@ -356,6 +356,18 @@ msgstr "O que quer fazer?"
 msgid "Just type"
 msgstr "É só escrever"
 
+msgid "Open {} from {}"
+msgstr "Abrir {} de {}"
+
+msgid "Open here"
+msgstr "Abrir aqui"
+
+msgid "Latest photos"
+msgstr "Fotos mais recentes"
+
+msgid "Do not show photos here"
+msgstr "Não mostrar fotos aqui"
+
 msgid "No notifications"
 msgstr "Sem notificações"
 
@@ -569,9 +581,6 @@ msgstr "Em {}"
 msgid "On {}, in {}"
 msgstr "Em {}, em {}"
 
-msgid "Open here"
-msgstr "Abrir aqui"
-
 msgid "Get a copy of {}"
 msgstr "Obter uma cópia de {}"
 
@@ -610,12 +619,6 @@ msgstr "Fora de alcance. Os ficheiros esperam que volte."
 
 msgid "Find on all devices"
 msgstr "Procurar em todos"
-
-msgid "Latest photos"
-msgstr "Fotos mais recentes"
-
-msgid "Open {} from {}"
-msgstr "Abrir {} de {}"
 
 msgid "To see the latest photos here, allow Photos in Wunoo's settings on {}."
 msgstr "Para ver aqui as fotos mais recentes, permita Fotos nas definições do Wunoo em {}."
@@ -841,6 +844,12 @@ msgstr "Cores da capa"
 
 msgid "What plays gives its color to the card, instead of blue for this computer and yellow for other devices."
 msgstr "O que toca dá a sua cor ao cartão, em vez de azul para este computador e amarelo para outros dispositivos."
+
+msgid "Photos on the first page"
+msgstr "Fotos na primeira página"
+
+msgid "The latest ones of your phones stand there as soon as the window is wide enough."
+msgstr "As mais recentes dos seus telemóveis estão lá assim que a janela for larga o suficiente."
 
 msgid "Keep Wi-Fi awake"
 msgstr "Manter o Wi-Fi acordado"
@@ -1894,6 +1903,9 @@ msgstr "Nenhum telemóvel está ao alcance de momento"
 
 msgid "Save received files in"
 msgstr "Guardar os ficheiros recebidos em"
+
+msgid "In the settings you can show them again."
+msgstr "Nas definições pode voltar a mostrá-las."
 
 msgid "Only web links can be opened on another device"
 msgstr "Só links da web podem ser abertos noutro dispositivo"
@@ -3097,14 +3109,14 @@ msgstr "Fotos"
 msgid "Copied on {}. Any app that lets you choose a file has it, too."
 msgstr "Copiado em {}. Qualquer aplicação onde possa escolher um ficheiro também o tem."
 
+msgid "Files you receive are saved in Downloads, in the Wunoo folder."
+msgstr "Os ficheiros que recebe ficam em Transferências, na pasta Wunoo."
+
 msgid "Latest photos on {}"
 msgstr "Fotos mais recentes em {}"
 
 msgid "your phones"
 msgstr "os seus telemóveis"
-
-msgid "Files you receive are saved in Downloads, in the Wunoo folder."
-msgstr "Os ficheiros que recebe ficam em Transferências, na pasta Wunoo."
 
 msgid "Too much to show it all"
 msgstr "Demasiado para mostrar tudo"
@@ -3388,6 +3400,9 @@ msgstr "Mensagens de outro telemóvel, para lhes responder aqui, e notificaçõe
 
 msgid "What plays gives its color to the card, instead of blue for this {} and yellow for other devices."
 msgstr "O que toca dá a sua cor ao cartão, em vez de azul para este {} e amarelo para outros dispositivos."
+
+msgid "The latest ones of your other phones stand there, below what plays."
+msgstr "As mais recentes dos seus outros telemóveis estão lá, por baixo do que está a tocar."
 
 msgid "Keep new photos on {}"
 msgstr "Guardar as fotos novas em {}"

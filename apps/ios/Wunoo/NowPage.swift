@@ -11,7 +11,11 @@ struct NowPage: View {
         ScrollView {
             if wide == .regular {
                 HStack(alignment: .top, spacing: 8) {
-                    HereCard().frame(maxWidth: 340)
+                    VStack(spacing: 18) {
+                        HereCard()
+                        if w.photosFirst { Shots(row: false) }
+                    }
+                    .frame(maxWidth: 340).onAppear { if w.photosFirst { w.glanceAtPhotos() } }
                     VStack(spacing: 8) { others }
                 }
                 .padding(12)

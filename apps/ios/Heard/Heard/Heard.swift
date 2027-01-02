@@ -29,8 +29,8 @@ final class Heard: XCTestCase {
         let there = app.staticTexts["Living room tablet"].firstMatch
         let says = app.staticTexts.matching(NSPredicate(format: "label == %@", "Continuing How a lighthouse lens is made on Living room tablet")).firstMatch
         // A slow computer does not always hold on to it.
-        for _ in 1...3 {
-            plays.press(forDuration: 1.5, thenDragTo: there, withVelocity: .slow, thenHoldForDuration: 1)
+        for holds in [1.5, 2.5, 3.5, 5] {
+            plays.press(forDuration: holds, thenDragTo: there, withVelocity: .slow, thenHoldForDuration: 1)
             if says.waitForExistence(timeout: 8) { break }
         }
         print("heard: carried: \(says.exists ? "it goes on there" : "nothing happened")")

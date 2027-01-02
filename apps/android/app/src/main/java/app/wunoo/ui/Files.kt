@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,6 +69,7 @@ import app.wunoo.finished
 import app.wunoo.isOnline
 import app.wunoo.outgoing
 import uniffi.wunoo.Entry
+import uniffi.wunoo.Photo
 import uniffi.wunoo.TransferState
 import uniffi.wunoo.TransferUpdate
 import kotlin.math.roundToInt
@@ -85,9 +87,7 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { Wunoo.lookAtPhotos() }
     val bin by Folders.bin.collectAsState()
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { Folders.lookIntoBin() } } }
-    val latest = remember(s.photos) {
-        s.photos.flatMap { (on, all) -> all.orEmpty().map { on to it } }.sortedByDescending { it.second.takenMs }.take(24)
-    }
+    val latest = latestPhotos(s)
 
     val roomy = roomy
     val begin: LazyListScope.() -> Unit = {
@@ -138,16 +138,9 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
     }
     val come: LazyListScope.() -> Unit = {
         if (latest.isNotEmpty()) item {
-            Txt(say("Latest photos on {}", latest.map { it.first }.distinct().singleOrNull()?.let(Wunoo::nameOf) ?: say("your phones")), Modifier.padding(start = 8.dp, top = 16.dp, bottom = 10.dp), Type.title, lines = 1)
+            Txt(titleOf(s, latest), Modifier.padding(start = 8.dp, top = 16.dp, bottom = 10.dp), Type.title, lines = 1)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(latest, key = { it.first + it.second.id }) { (on, photo) ->
-                    val image = remember(photo.thumb) { BitmapFactory.decodeByteArray(photo.thumb, 0, photo.thumb.size)?.asImageBitmap() }
-                    if (image != null) Image(
-                        image, say("Get {}", photo.name),
-                        Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { Wunoo.fetchPhoto(on, photo) },
-                        contentScale = ContentScale.Crop,
-                    )
-                }
+                items(latest, key = { it.first + it.second.id }) { (on, photo) -> Shot(on, photo, Modifier.size(112.dp)) }
             }
         }
         if (s.transfers.isEmpty()) {
@@ -178,6 +171,45 @@ fun FilesScreen(s: WunooState, modifier: Modifier = Modifier) {
     } else LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = between) {
         begin()
         come()
+    }
+}
+
+/** What was taken last, and on which phone. */
+@Composable
+private fun latestPhotos(s: WunooState) = remember(s.photos) {
+    s.photos.flatMap { (on, all) -> all.orEmpty().map { on to it } }.sortedByDescending { it.second.takenMs }.take(24)
+}
+
+private fun titleOf(s: WunooState, latest: List<Pair<String, Photo>>): String {
+    val on = latest.map { it.first }.distinct().singleOrNull()
+    return say("Latest photos on {}", s.paired.find { it.id == on }?.name ?: say("your phones"))
+}
+
+@Composable
+private fun Shot(on: String, photo: Photo, modifier: Modifier) {
+    val image = remember(photo.thumb) { BitmapFactory.decodeByteArray(photo.thumb, 0, photo.thumb.size)?.asImageBitmap() }
+    if (image != null) Image(
+        image, say("Get {}", photo.name),
+        modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { Wunoo.fetchPhoto(on, photo) },
+        contentScale = ContentScale.Crop,
+    )
+}
+
+/** The newest of them for the first page of a large screen, where there would be nothing else. */
+@Composable
+fun Shots(s: WunooState) {
+    LaunchedEffect(Unit) { Wunoo.glanceAtPhotos() }
+    val latest = latestPhotos(s)
+    if (latest.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(titleOf(s, latest), Modifier.weight(1f), Type.title, lines = 1)
+            Round(R.drawable.ic_close, say("Do not show photos here"), palette.muted) { Wunoo.setPhotosFirst(false) }
+        }
+        for (row in latest.take(8).chunked(4)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            for ((on, photo) in row) Shot(on, photo, Modifier.weight(1f).aspectRatio(1f))
+            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
     }
 }
 

@@ -56,6 +56,14 @@ struct SettingsPage: View {
                             Text(say("Goes on through the internet when you are not at home, if a computer there has the same switch on. The two find each other in a public directory, and only they can read what it says there. Uses mobile data, and a little more of the battery.")).font(.little).foregroundStyle(p.muted)
                         }
                     }
+                    if UIDevice.current.userInterfaceIdiom == .pad || !w.photosFirst {
+                        Toggle(isOn: $w.photosFirst) {
+                            VStack(alignment: .leading) {
+                                Text(say("Photos on the first page"))
+                                Text(say("The latest ones of your other phones stand there, below what plays.")).font(.little).foregroundStyle(p.muted)
+                            }
+                        }
+                    }
                     Toggle(isOn: $w.coverColours) {
                         VStack(alignment: .leading) {
                             Text(say("Colors from the cover"))

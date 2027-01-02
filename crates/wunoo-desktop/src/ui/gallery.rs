@@ -389,7 +389,7 @@ fn day() -> View {
         contacts: vec![contact("Ana Matos", "+351 555 0100"), contact("Bruno Costa", "+351 555 0101"), contact("Inês Lopes", "+351 555 0102")],
         settings: SettingsView {
             name: "Desk".into(), kind: "laptop".into(), download_dir: "Downloads".into(), sync_clipboard: true,
-            show_notifications: true, pause_on_call: true, cover_colors: true, ..Default::default()
+            show_notifications: true, pause_on_call: true, cover_colors: true, photos_first: true, ..Default::default()
         },
         ..Default::default()
     }

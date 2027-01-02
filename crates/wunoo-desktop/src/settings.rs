@@ -41,6 +41,8 @@ pub struct Settings {
     pub hear_screens: bool,
     /// Cards take the colour of the cover, not of where it plays.
     pub cover_colors: bool,
+    /// The latest photos of the phones stand on the first page, if there is room.
+    pub photos_first: bool,
     /// How large everything in the windows is, in percent.
     pub size: u16,
     /// Paired devices find this computer from wherever they are, through the internet.
@@ -95,6 +97,7 @@ impl Default for Settings {
             phone_speaker: false,
             hear_screens: false,
             cover_colors: true,
+            photos_first: true,
             size: 100,
             from_anywhere: false,
             wifi_sleeps: false,

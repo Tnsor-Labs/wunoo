@@ -116,6 +116,9 @@ pub enum Action {
     SetVolume { on: String, percent: u8 },
     /// The latest pictures on the phones, from now on.
     LookAtPhotos,
+    /// They have a place on the first page.
+    GlanceAtPhotos,
+    TogglePhotosFirst,
     /// New ones of that phone come here by themselves.
     KeepPhotos { of: String, on: bool },
     /// Where they are.
@@ -473,6 +476,8 @@ struct App {
     /// By device; `None` if it does not allow it.
     photos: HashMap<String, Option<Vec<Photo>>>,
     look_at_photos: bool,
+    /// The same, but not over mobile data.
+    glance_at_photos: bool,
     /// How many of those that are kept here are on their way, by phone.
     photos_coming: HashMap<String, u32>,
     folder: Option<Folder>,
@@ -630,6 +635,7 @@ pub fn run(headless: bool, hidden: bool) -> Result<()> {
         low: HashMap::new(),
         photos: HashMap::new(),
         look_at_photos: false,
+        glance_at_photos: false,
         photos_coming: HashMap::new(),
         folder: None,
         previews: HashSet::new(),
@@ -1599,7 +1605,8 @@ impl App {
                 if let Some((percent, charging)) = self.battery {
                     self.node.send(peer.clone(), Msg::Battery { percent, charging });
                 }
-                if self.look_at_photos {
+                let far = self.node.peers().iter().any(|p| p.id == peer && p.outside);
+                if self.look_at_photos || (self.glance_at_photos && !far) {
                     self.node.send(peer.clone(), Msg::PhotosAsk);
                 }
                 // It may have changed, or its answer got lost.
@@ -2978,6 +2985,14 @@ impl App {
                 self.look_at_photos = true;
                 self.node.broadcast(Msg::PhotosAsk);
             }
+            Action::GlanceAtPhotos if self.glance_at_photos || !self.settings.photos_first => {}
+            Action::GlanceAtPhotos => {
+                self.glance_at_photos = true;
+                let near: Vec<_> = self.online().filter(|p| !p.outside).map(|p| p.id.clone()).collect();
+                for p in near {
+                    self.node.send(p, Msg::PhotosAsk);
+                }
+            }
             Action::KeepPhotos { of, on } => self.keep_photos(of, on),
             Action::ShowKept { of } => self.show_kept_photos(&of),
             Action::Browse { on, .. } if on.is_empty() => {
@@ -3228,6 +3243,14 @@ impl App {
                 self.keep_sound_on_phones();
             }
             Action::ToggleCoverColors => self.toggle(|s| &mut s.cover_colors),
+            Action::TogglePhotosFirst => {
+                self.toggle(|s| &mut s.photos_first);
+                if self.settings.photos_first {
+                    Box::pin(self.act(Action::GlanceAtPhotos)).await?;
+                } else {
+                    self.toast(say!("In the settings you can show them again."));
+                }
+            }
             Action::Size(percent) => {
                 self.settings.size = percent;
                 self.settings.save(&data_dir());
@@ -3631,6 +3654,7 @@ impl App {
                 unlock_by_phone: self.settings.unlock_by_phone,
                 phone_speaker: self.settings.phone_speaker,
                 cover_colors: self.settings.cover_colors,
+                photos_first: self.settings.photos_first,
                 size: self.settings.size,
                 wifi_awake: self.radio.awake,
                 from_anywhere: self.settings.from_anywhere,

@@ -257,7 +257,10 @@ fun NowScreen(s: WunooState, modifier: Modifier = Modifier) {
             Calls(s)
             Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
                 val side = Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState())
-                Column(side) { card(true, s.here.isNotEmpty() && tall >= 560.dp) }
+                Column(side) {
+                    card(true, s.here.isNotEmpty() && tall >= 560.dp)
+                    if (s.photosFirst && tall >= 560.dp) Shots(s)
+                }
                 Column(side, Arrangement.spacedBy(6.dp)) {
                     for (d in others) key(d.id) { Other(d, d in plays || !several, plays.size == 1 && tall >= (560 + 82 * (others.size - 1)).dp) }
                 }
