@@ -38,5 +38,13 @@ Must ('it takes {0:n2} % of a processor and {1:n0} MB of memory, {2:n0} MB of th
 # Over the one that runs, as an update does.
 Run (Resolve-Path $Setup).Path '/VERYSILENT', '/SUPPRESSMSGBOXES'
 Run "$app\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES'
-Start-Sleep 3
-Must 'nothing of it is left' (-not (Test-Path "$app\wunoo.exe") -and -not (Test-Path $link) -and -not (Get-ItemProperty $key).Wunoo -and -not (Test-Path $host_))
+# That one only starts a copy of itself, which does the work and may take a while.
+function Left {
+    if (Test-Path "$app\wunoo.exe") { 'the program' }
+    if (Test-Path $link) { 'its place in the start menu' }
+    if ((Get-ItemProperty $key).Wunoo) { 'the start with Windows' }
+    if (Test-Path $host_) { 'what browsers find' }
+}
+$until = (Get-Date).AddSeconds(40)
+while ((Left) -and (Get-Date) -lt $until) { Start-Sleep 1 }
+Must "nothing of it is left$(if (Left) { ', but ' + ((Left) -join ', ') })" (-not (Left))
