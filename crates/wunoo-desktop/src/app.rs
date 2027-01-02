@@ -708,6 +708,12 @@ fn now_ms() -> u64 {
 
 impl App {
     async fn run(mut self, mut rx: UnboundedReceiver<Input>, headless: bool) {
+        // The window is there already. What follows takes a moment on some computers, and with nothing paired it
+        // opens on a code that is ready to be scanned.
+        if self.paired().next().is_none() && !headless {
+            let _ = self.act(Action::StartPairing).await;
+        }
+        self.render(true);
         match Clipboard::start(self.tx.clone()) {
             Ok(c) => {
                 let _ = self.lender.set(c.lender());
@@ -816,10 +822,6 @@ impl App {
                 tokio::time::sleep(Duration::from_secs(2)).await;
             }
         });
-        // With nothing paired, the window opens on a ready-to-scan code.
-        if self.paired().next().is_none() && !headless {
-            let _ = self.act(Action::StartPairing).await;
-        }
         self.render(true);
         while let Some(input) = rx.recv().await {
             if matches!(input, Input::Ui(Action::Quit)) {
